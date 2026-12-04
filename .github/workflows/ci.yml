@@ -32,7 +32,7 @@ concurrency:
 
 jobs:
   tidy:
-    uses: taiki-e/github-actions/.github/workflows/tidy.yml@64535e607ea2bc43571fe978adaf5dbe191a1926 # 2026.11.26
+    uses: taiki-e/github-actions/.github/workflows/tidy.yml@f66b66bb9fba80142eafd2a50d775209dda0daaa # 2026.12.4
     permissions:
       security-events: write # for github/codeql-action/*
 

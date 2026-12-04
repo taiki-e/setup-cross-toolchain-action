@@ -21,7 +21,7 @@ concurrency:
 jobs:
   release:
     if: github.repository_owner == 'taiki-e'
-    uses: taiki-e/github-actions/.github/workflows/action-release.yml@64535e607ea2bc43571fe978adaf5dbe191a1926 # 2026.11.26
+    uses: taiki-e/github-actions/.github/workflows/action-release.yml@f66b66bb9fba80142eafd2a50d775209dda0daaa # 2026.12.4
     permissions:
       contents: write # for taiki-e/create-gh-release-action
     secrets:
