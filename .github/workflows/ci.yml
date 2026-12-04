@@ -70,9 +70,9 @@ jobs:
           - { target: armv7-unknown-linux-gnueabi, os: ubuntu-22.04 }
           - { target: armv7-unknown-linux-gnueabi, os: ubuntu-24.04 }
           - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04 }
-          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04-arm }
+          # - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
           - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-24.04, package: libc6-dbg } # armhf
-          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-24.04-arm, package: libc6-dbg } # armhf
+          # - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-24.04-arm, package: libc6-dbg } # armhf, TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
           # - { target: csky-unknown-linux-gnuabiv2, os: ubuntu-22.04 } # tier3
           # - { target: csky-unknown-linux-gnuabiv2, os: ubuntu-24.04 } # tier3
           # - { target: csky-unknown-linux-gnuabiv2hf, os: ubuntu-22.04 } # tier3
@@ -123,9 +123,9 @@ jobs:
           - { target: sparc64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: sparc64-unknown-linux-gnu, os: ubuntu-24.04 }
           - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-22.04 }
-          - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-22.04-arm }
+          # - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-22.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
           - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-24.04 }
-          - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-24.04-arm }
+          # - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-24.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # amd64
           - { target: host-tuple, os: ubuntu-24.04, package: libc6-dbg } # amd64
@@ -145,7 +145,7 @@ jobs:
           - { target: armv5te-unknown-linux-musleabi }
           - { target: armv7-unknown-linux-musleabi }
           - { target: armv7-unknown-linux-musleabihf }
-          - { target: armv7-unknown-linux-musleabihf, os: ubuntu-24.04-arm }
+          # - { target: armv7-unknown-linux-musleabihf, os: ubuntu-24.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
           # - { target: hexagon-unknown-linux-musl } # tier3
           - { target: i586-unknown-linux-musl }
           - { target: i686-unknown-linux-musl }
@@ -393,9 +393,10 @@ jobs:
           - { container: debian:13-slim, target: armv5te-unknown-linux-gnueabi, package: libc6-dbg } # armel
           - { container: debian:13-slim, target: arm-unknown-linux-gnueabi, package: libc6-dbg } # armel
           - { container: debian:13-slim, target: armv7-unknown-linux-gnueabi, package: libc6-dbg } # armel
-          - { container: debian:13-slim, target: armv5te-unknown-linux-gnueabi, os: ubuntu-24.04-arm, runner: native, package: libc6-dbg } # armel
-          - { container: debian:13-slim, target: arm-unknown-linux-gnueabi, os: ubuntu-24.04-arm, runner: native, package: libc6-dbg } # armel
-          - { container: debian:13-slim, target: armv7-unknown-linux-gnueabi, os: ubuntu-24.04-arm, runner: native, package: libc6-dbg } # armel
+          # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
+          # - { container: debian:13-slim, target: armv5te-unknown-linux-gnueabi, os: ubuntu-24.04-arm, runner: native, package: libc6-dbg } # armel
+          # - { container: debian:13-slim, target: arm-unknown-linux-gnueabi, os: ubuntu-24.04-arm, runner: native, package: libc6-dbg } # armel
+          # - { container: debian:13-slim, target: armv7-unknown-linux-gnueabi, os: ubuntu-24.04-arm, runner: native, package: libc6-dbg } # armel
         # prettier-ignore
         exclude:
           # Toolchains not available on ubuntu 18.04
