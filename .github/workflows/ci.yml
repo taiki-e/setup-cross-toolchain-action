@@ -160,7 +160,7 @@ jobs:
           # - { target: powerpc64-unknown-linux-musl } # tier3
           - { target: powerpc64le-unknown-linux-musl }
           # - { target: riscv32gc-unknown-linux-musl } # tier3
-          - { target: riscv64gc-unknown-linux-musl }
+          # - { target: riscv64gc-unknown-linux-musl } # TODO: SIGSEGV due to a bug fixed in https://sourceware.org/pipermail/binutils-cvs/2023-May/062001.html
           # - { target: s390x-unknown-linux-musl } # tier3
           # - { target: thumbv7neon-unknown-linux-musleabihf } # tier3
           # - { target: wasm32-wali-linux-musl } # tier3
