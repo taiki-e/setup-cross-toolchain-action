@@ -12,6 +12,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 - Update the default Valgrind version from 3.27.1 to 3.28.0.
 
+- Fix several QEMU 11.1/11.2 bugs.
+
 ## [1.43.1] - 2026-11-23
 
 - Fix several QEMU 11.1/11.2 bugs.
