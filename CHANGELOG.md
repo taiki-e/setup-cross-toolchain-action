@@ -10,6 +10,12 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-04
+
+- Update the default Valgrind version from 3.27.1 to 3.28.0.
+
+- Fix several QEMU 11.1/11.2 bugs.
+
 ## [1.43.1] - 2026-11-23
 
 - Fix several QEMU 11.1/11.2 bugs.
@@ -478,7 +484,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 Initial release
 
-[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.43.1...HEAD
+[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.0...HEAD
+[1.44.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.43.1...v1.44.0
 [1.43.1]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.43.0...v1.43.1
 [1.43.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.42.0...v1.43.0
 [1.42.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.41.0...v1.42.0

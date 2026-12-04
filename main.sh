@@ -57,7 +57,7 @@ export RUSTUP_MAX_RETRIES=10
 # https://github.com/taiki-e/dockerfiles/pkgs/container/qemu-user
 default_qemu_version='11.1'
 # https://github.com/taiki-e/dockerfiles/pkgs/container/valgrind
-default_valgrind_version='3.27.1'
+default_valgrind_version='3.28.0'
 # https://dl.winehq.org/wine-builds/ubuntu/pool/main/w/wine/
 default_wine_version='10.0.0.0'
 
@@ -353,17 +353,17 @@ install_qemu() {
   case "${qemu_version}" in
     # https://github.com/taiki-e/qemu/releases
     11.2)
-      qemu_full_version=11.2.0-rc1-patched.0
+      qemu_full_version=11.2.0-rc2-patched.0
       case "${host_arch}" in
-        aarch64) qemu_hash='aa052c39fc02c878c59d4879b16528827b98621ce5f4956f2c3c7778cc569d5b' ;;
-        x86_64) qemu_hash='fb3cf0ea7dada1b4586c34e80fc03e62907beedd25764c920fbe5ec913aaf041' ;;
+        aarch64) qemu_hash='d759b3c29edbff68bad7dfe985890202310322e572f747a581eb50ffd3574a93' ;;
+        x86_64) qemu_hash='8df75fec9142bc6e716243014dfcae3f67d69907795121bb6b51cc270018649d' ;;
       esac
       ;;
     11.1)
-      qemu_full_version=11.1.3-patched.0
+      qemu_full_version=11.1.4-patched.0
       case "${host_arch}" in
-        aarch64) qemu_hash='0821f7f4bbd734915ab6da3f4650c1ce885174ed666b85d097745c3b1297b5b3' ;;
-        x86_64) qemu_hash='e00ffbdf774fb85ef275377ccdd661a638de5fa4e5b872ee6f1afb0a2cad7d02' ;;
+        aarch64) qemu_hash='ec65e7dee20385f3a466134726bc7a411fbc80cc15976f62e10bcfb09eaa9dce' ;;
+        x86_64) qemu_hash='b01d4ea91255e399ef30ab6410645cf25a06d3055f9786541c16702469109e26' ;;
       esac
       ;;
     # https://github.com/taiki-e/dockerfiles/pkgs/container/qemu-user/versions?filters%5Bversion_type%5D=tagged
