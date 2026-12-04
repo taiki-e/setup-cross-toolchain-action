@@ -489,8 +489,9 @@ jobs:
           - target: i686-unknown-linux-gnu
           - target: aarch64-unknown-linux-gnu
             os: ubuntu-24.04-arm
-          - target: armv7-unknown-linux-gnueabihf
-            os: ubuntu-24.04-arm
+          # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
+          # - target: armv7-unknown-linux-gnueabihf
+          #   os: ubuntu-24.04-arm
     runs-on: ${{ matrix.os || 'ubuntu-24.04' }}
     timeout-minutes: 60
     steps:
