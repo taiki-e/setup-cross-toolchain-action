@@ -1284,7 +1284,7 @@ case "${host}" in
   *) bail "unsupported host '${host}'" ;;
 esac
 
-if grep -Eq "^${target}$" <<<"${rustup_target_list}"; then
+if grep -Fxq -- "${target}" <<<"${rustup_target_list}"; then
   if [[ "${target}" != "${host}" ]]; then
     retry rustup target add "${target}"
   fi
