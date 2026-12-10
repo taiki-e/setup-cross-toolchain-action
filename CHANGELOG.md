@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-10
+
 - Work around [GitHub Actions runner issue that `unzip` command sometimes unavailable](https://github.com/actions/runner-images/issues/15504) by using `7z`.
 
 ## [1.44.0] - 2026-12-04
@@ -486,7 +488,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 Initial release
 
-[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.0...HEAD
+[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.1...HEAD
+[1.44.1]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.0...v1.44.1
 [1.44.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.43.1...v1.44.0
 [1.43.1]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.43.0...v1.43.1
 [1.43.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.42.0...v1.43.0
