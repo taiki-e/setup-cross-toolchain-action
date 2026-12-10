@@ -1272,9 +1272,9 @@ case "${host}" in
         }
         mkdir -p -- "${HOME}/.setup-cross-toolchain-action"
         pushd -- "${HOME}/.setup-cross-toolchain-action" >/dev/null
-        retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o tmp "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}.zip"
-        unzip tmp
-        rm -- tmp
+        retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o tmp.zip "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}.zip"
+        7z x tmp.zip -bso0 -bsp0
+        rm -- tmp.zip
         popd >/dev/null
         bin_dir=$(canonicalize_windows_path "${HOME}/.setup-cross-toolchain-action/llvm-mingw-${toolchain_version}-ucrt-${host_arch}/bin")
         printf '%s\n' "${bin_dir}" >>"${GITHUB_PATH}"

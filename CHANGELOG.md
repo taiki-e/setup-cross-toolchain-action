@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+- Work around [GitHub Actions runner issue that `unzip` command sometimes unavailable](https://github.com/actions/runner-images/issues/15504) by using `7z`.
+
 ## [1.44.0] - 2026-12-04
 
 - Update the default Valgrind version from 3.27.1 to 3.28.0.
