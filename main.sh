@@ -353,10 +353,10 @@ install_qemu() {
   case "${qemu_version}" in
     # https://github.com/taiki-e/qemu/releases
     11.2)
-      qemu_full_version=11.2.0-rc2-patched.0
+      qemu_full_version=11.2.0-rc4-patched.0
       case "${host_arch}" in
-        aarch64) qemu_hash='d759b3c29edbff68bad7dfe985890202310322e572f747a581eb50ffd3574a93' ;;
-        x86_64) qemu_hash='8df75fec9142bc6e716243014dfcae3f67d69907795121bb6b51cc270018649d' ;;
+        aarch64) qemu_hash='33a25f177b9d70efd423157a447d7dc171e14e06e0a58fd82ff97a59d7dcb7e3' ;;
+        x86_64) qemu_hash='b5a88e9d5ac1bb2765af07d5e70a121cd5a322ecf9faab11bf2c9be8c020e012' ;;
       esac
       ;;
     11.1)
