@@ -116,7 +116,7 @@ jobs:
           - { target: riscv64a23-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: riscv64a23-unknown-linux-gnu, os: ubuntu-24.04 }
           - { target: riscv64gc-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: riscv64gc-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # riscv64
+          # - { target: riscv64gc-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # riscv64, TODO: gcc version mismatch due to https://launchpad.net/ubuntu/+source/gcc-14/14.2.0-4ubuntu2~24.04.2/+build/34109216
           - { target: s390x-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: s390x-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # s390x
           - { target: sparc-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
