@@ -57,7 +57,7 @@ export RUSTUP_MAX_RETRIES=10
 # https://github.com/taiki-e/dockerfiles/pkgs/container/qemu-user
 default_qemu_version='11.1'
 # https://github.com/taiki-e/dockerfiles/pkgs/container/valgrind
-default_valgrind_version='3.28.0'
+default_valgrind_version='3.28.1'
 # https://dl.winehq.org/wine-builds/ubuntu/pool/main/w/wine/
 default_wine_version='10.0.0.0'
 
