@@ -12,6 +12,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 - Update the default Valgrind version from 3.28.0 to 3.28.1.
 
+- Update QEMU 11.2 from 11.2.0-rc2 to 11.2.0-rc4.
+
 ## [1.44.1] - 2026-12-10
 
 - Work around [GitHub Actions runner issue that `unzip` command sometimes unavailable](https://github.com/actions/runner-images/issues/15504) by using `7z`.
