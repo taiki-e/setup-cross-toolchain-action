@@ -438,7 +438,8 @@ install_qemu() {
       apt_packages+=(ca-certificates curl tar zstd)
       install_apt_packages
     fi
-    retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-user.tar.zst" "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-user-${host_arch}-linux.tar.zst"
+    retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-user.tar.zst" \
+      "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-user-${host_arch}-linux.tar.zst"
     sha256sum -c - >/dev/null <<<"${qemu_hash:?} *${tmp}/qemu-user.tar.zst"
     # tar xf on ubuntu 18.04 doesn't recognize tar.zstd.
     zstd -dc "${tmp}/qemu-user.tar.zst" | tar xf - -C "${tmp}"
@@ -856,7 +857,8 @@ EOF
               x86_64* | aarch64* | arm64*) prefix='64' ;;
             esac
             # Note that due to the Android SDK license, rust-cross-toolchain cannot redistribute sys-img distributed by Google.
-            retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -O "https://dl.google.com/android/repository/sys-img/android/${file}"
+            retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -O \
+              "https://dl.google.com/android/repository/sys-img/android/${file}"
             unzip -q "${file}" "${arch}/system.img"
             for bin in "linker${prefix}" sh; do
               _sudo e2cp -p "${arch}/system.img:/bin/${bin}" "/system/bin/"
@@ -973,7 +975,8 @@ EOF
                   fi
                   retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 https://dl.winehq.org/wine-builds/winehq.key \
                     | _sudo tee -- /etc/apt/keyrings/winehq-archive.key >/dev/null
-                  retry curl --proto '=https' --tlsv1.2 -fsSLR --retry 10 "https://dl.winehq.org/wine-builds/${distro}/dists/${codename}/winehq-${codename}.sources" \
+                  retry curl --proto '=https' --tlsv1.2 -fsSLR --retry 10 \
+                    "https://dl.winehq.org/wine-builds/${distro}/dists/${codename}/winehq-${codename}.sources" \
                     | _sudo tee -- "/etc/apt/sources.list.d/winehq-${codename}.sources" >/dev/null
                   if [[ "${wine_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
                     wine_branch=stable
@@ -1384,7 +1387,8 @@ case "${host}" in
         }
         mkdir -p -- "${HOME}/.setup-cross-toolchain-action"
         pushd -- "${HOME}/.setup-cross-toolchain-action" >/dev/null
-        retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o tmp.zip "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}.zip"
+        retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o tmp.zip \
+          "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}.zip"
         7z x tmp.zip -bso0 -bsp0
         rm -- tmp.zip
         popd >/dev/null
