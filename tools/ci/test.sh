@@ -60,6 +60,7 @@ skip_run() {
       ;;
     *)
       case "${target}" in
+        x86_64-unknown-linux-gnux32) ;; # Cargo runner is required.
         i?86-* | x86_64*) return 1 ;;
       esac
       ;;
@@ -85,6 +86,7 @@ cargo_test() {
 }
 run_native() {
   case "${target}" in
+    x86_64-unknown-linux-gnux32) return ;; # Cargo runner is required.
     # .wasm file is not executable.
     wasm32-wasip2) return ;;
   esac

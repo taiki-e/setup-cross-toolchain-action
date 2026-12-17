@@ -214,6 +214,7 @@ jobs:
 | `sparc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
 | `thumbv7neon-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | native (default, aarch64 host only), qemu-user | |
 | `x86_64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | |
+| `x86_64-unknown-linux-gnux32` | x86_64 Ubuntu (22.04, 24.04) [1] | [qemu-system](#qemu-system-runner) (default), native (requires kernel support) | experimental |
 
 [1] GCC 7, glibc 2.27 for Ubuntu 18.04. [GCC 9](https://packages.ubuntu.com/en/focal/gcc), [glibc 2.31](https://packages.ubuntu.com/en/focal/libc6-dev) for Ubuntu 20.04. [GCC 11](https://packages.ubuntu.com/en/jammy/gcc), [glibc 2.35](https://packages.ubuntu.com/en/jammy/libc6-dev) for Ubuntu 22.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc), [glibc 2.39](https://packages.ubuntu.com/en/noble/libc6-dev) for Ubuntu 24.04. [GCC 8](https://packages.debian.org/en/buster/gcc), [glibc 2.28](https://packages.debian.org/en/buster/libc6-dev) for Debian 10. [GCC 10](https://packages.debian.org/en/bullseye/gcc), [glibc 2.31](https://packages.debian.org/en/bullseye/libc6-dev) for Debian 11. [GCC 12](https://packages.debian.org/en/bookworm/gcc), [glibc 2.36](https://packages.debian.org/en/bookworm/libc6-dev) for Debian 12, [GCC 14](https://packages.debian.org/en/trixie/gcc), [glibc 2.41](https://packages.debian.org/en/trixie/libc6-dev) for Debian 13.<br>
 [2] GCC 14, glibc 2.40<br>
@@ -229,6 +230,8 @@ jobs:
 The current default QEMU version is 11.2 except for C-SKY.
 
 For C-SKY, specifying the QEMU version is not yet supported, and this action passes `-no-pie` to GCC because position-independent executables built with this toolchain crash under QEMU. Use `runner: none` to build without this workaround.
+
+This runner sets `RUST_TEST_THREADS=1` because QEMU's multi-threading support is incomplete and slow.
 
 We usually set QEMU CPU to `max` (or CPU newer than the default if `-cpu=max` is unavailable) to allow testing more CPU features. If you want to test for a specific CPU, you can override it by setting the `QEMU_CPU` environment variable.
 
@@ -249,6 +252,17 @@ You can select/pin the version by using `qemu` input option, or `@` syntax in `r
 ```
 
 Available QEMU versions: 7.2 - 11.2
+
+<!-- omit in toc -->
+#### <a name="qemu-system-runner"></a>qemu-system runner
+
+**Note:** binfmt does not work with this runner.
+
+With this runner, `cargo run` and `cargo test` boot a minimal Linux guest with system-mode QEMU with KVM acceleration.
+
+The guest receives the executable, its arguments, and the toolchain's shared libraries. It does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
+
+This runner sets `RUST_TEST_THREADS=1` in the guest as with [qemu-user runner](#qemu-user-runner).
 
 <!-- omit in toc -->
 #### <a name="valgrind-runner"></a>valgrind runner

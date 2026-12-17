@@ -130,8 +130,8 @@ jobs:
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # amd64
           - { target: host-tuple, os: ubuntu-24.04, package: libc6-dbg } # amd64
-          # - { target: x86_64-unknown-linux-gnux32, os: ubuntu-22.04 }
-          # - { target: x86_64-unknown-linux-gnux32, os: ubuntu-24.04 }
+          - { target: x86_64-unknown-linux-gnux32, os: ubuntu-22.04 }
+          - { target: x86_64-unknown-linux-gnux32, os: ubuntu-24.04 }
 
           # Linux (musl)
           # rustup target list | grep -F -e '-linux-musl'

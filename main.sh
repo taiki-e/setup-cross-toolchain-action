@@ -455,6 +455,101 @@ install_qemu() {
   x "qemu-${qemu_arch}" --version
   printf '::endgroup::\n'
 }
+install_qemu_system_x32() {
+  printf '::group::Install QEMU and x32 runner\n'
+  apt_packages+=(busybox-static cpio)
+  install_apt_packages
+  # https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/
+  _sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
+  _sudo udevadm control --reload-rules
+  _sudo udevadm trigger --name-match=kvm
+
+  local image_dir root="${tmp}/root"
+  image_dir=$(mktemp -d "${RUNNER_TEMP:?}/qemu-system-x32.XXXXXXXXXX")
+  local qemu_full_version=11.2.0-patched.0
+  local qemu_hash=701eda2ddba1025d4f59766a46b58052a79e3aaadd624a30e517340f7918d1da
+  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-system.tar.zst" \
+    "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-x86_64-linux.tar.zst"
+  sha256sum -c - >/dev/null <<<"${qemu_hash} *${tmp}/qemu-system.tar.zst"
+  zstd -dc "${tmp}/qemu-system.tar.zst" | tar xf - -C "${image_dir}" qemu/bin/qemu-system-x86_64 qemu/share/qemu
+  x "${image_dir}/qemu/bin/qemu-system-x86_64" --version
+
+  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${image_dir}/linux" \
+    https://deb.debian.org/debian/dists/trixie/main/installer-amd64/20250803/images/netboot/debian-installer/amd64/linux
+  sha256sum -c - >/dev/null <<<"123e30d376f800b70848505a1193d0fce03359052677ed4e068eb60231a4bb02 *${image_dir}/linux"
+
+  mkdir -p -- "${root}"/{bin,dev,libx32,proc,tmp}
+  chmod 1777 "${root}/tmp"
+  install -m 0755 -- "${sysroot_dir}"/lib/*.so.* "${root}/libx32/"
+  install -m 0755 -- "$(type -P busybox)" "${root}/bin/busybox"
+  cat >"${root}/init" <<'EOF'
+#!/bin/busybox sh
+set -e
+/bin/busybox mount -t devtmpfs devtmpfs /dev
+exec </dev/console >/dev/console 2>&1
+/bin/busybox mount -t proc proc /proc
+export LD_LIBRARY_PATH=/libx32
+export CI=true GITHUB_ACTIONS=true RUST_BACKTRACE=1 RUST_TEST_THREADS=1
+
+# Return the program's exit status on a separate serial port from its output.
+/bin/busybox xargs -0 -s 2097152 /bin/busybox sh -c '/test "$@"; echo "$?" >/dev/ttyS1' sh </args
+/bin/busybox poweroff -f
+EOF
+  chmod +x "${root}/init"
+  pushd -- "${root}" >/dev/null
+  find . -print0 | cpio --quiet --null --create --format=newc --owner=0:0 | gzip -1 \
+    >"${image_dir}/initrd.gz"
+  popd >/dev/null
+  cat >"${image_dir}/qemu-system-x32" <<'EOF'
+#!/usr/bin/env bash
+set -CeEuo pipefail
+IFS=$'\n\t'
+image_dir=$(dirname -- "$0")
+tmp=$(mktemp -d)
+trap -- 'rm -rf -- "${tmp:?}"' EXIT
+install -m 0755 -- "$1" "${tmp}/test"
+shift
+if [[ $# -gt 0 ]]; then
+  printf '%s\0' "$@"
+fi >"${tmp}/args"
+
+# Linux accepts concatenated initramfs archives. Keep the base image read-only
+# so concurrent Cargo invocations can use the same runner.
+pushd -- "${tmp}" >/dev/null
+{
+  cat -- "${image_dir}/initrd.gz"
+  printf '%s\n' test args | cpio --quiet --create --format=newc --owner=0:0 | gzip -1
+} >"${tmp}/initrd.gz"
+popd >/dev/null
+
+timeout 6m "${image_dir}/qemu/bin/qemu-system-x86_64" \
+  -display none \
+  -monitor none \
+  -serial stdio \
+  -serial "file:${tmp}/status" \
+  -accel kvm \
+  -cpu host \
+  -m 6G \
+  -smp 2 \
+  -no-user-config \
+  -nic none \
+  -kernel "${image_dir}/linux" \
+  -initrd "${tmp}/initrd.gz" \
+  -append 'console=ttyS0 rdinit=/init syscall.x32=y random.trust_cpu=on panic=-1 quiet' \
+  -no-reboot
+
+# QEMU can exit successfully even if the guest panics before running the test.
+status=$(tr -d '\r' <"${tmp}/status")
+if [[ ! "${status}" =~ ^[0-9]{1,3}$ ]] || ((status > 255)); then
+  printf >&2 'error: x32 guest did not report a valid exit status\n'
+  exit 1
+fi
+exit "${status}"
+EOF
+  chmod +x "${image_dir}/qemu-system-x32"
+  printf 'CARGO_TARGET_%s_RUNNER=%s\n' "${target_upper}" "${image_dir}/qemu-system-x32" >>"${GITHUB_ENV}"
+  printf '::endgroup::\n'
+}
 # Refs: https://github.com/qemu/qemu/blob/v10.2.0/scripts/qemu-binfmt-conf.sh
 register_binfmt() {
   printf '::group::Register binfmt\n'
@@ -1039,7 +1134,9 @@ EOF
     printf '%s\n' "BINDGEN_EXTRA_CLANG_ARGS_${target_lower}=--sysroot=${sysroot_dir}" >>"${GITHUB_ENV}"
   fi
 
-  if [[ -n "${use_qemu}" ]]; then
+  if [[ -n "${use_qemu_system}" ]]; then
+    install_qemu_system_x32
+  elif [[ -n "${use_qemu}" ]]; then
     # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh#L307
     # We usually set QEMU CPU to `max` (or CPU newer than the default if
     # `-cpu=max` is unavailable) to allow testing more CPU features.
@@ -1251,6 +1348,7 @@ EOF2
 case "${host}" in
   *-linux-gnu*)
     use_qemu=''
+    use_qemu_system=''
     use_valgrind=''
     qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
     valgrind_version="${INPUT_VALGRIND:-"${default_valgrind_version}"}"
@@ -1268,6 +1366,25 @@ case "${host}" in
             qemu_version='9.0'
             ;;
           none) ;;
+          *) bail "unrecognized runner '${runner}'" ;;
+        esac
+        ;;
+      x86_64-unknown-linux-gnux32)
+        if [[ "${host}" != 'x86_64-'* ]]; then
+          bail "x32 runner is only available on x86_64 Linux"
+        fi
+        if [[ ${#packages[@]} -gt 0 ]]; then
+          bail "'package' input option is not yet supported for ${target}"
+        fi
+        if [[ "${runner}" == 'qemu-system@'* ]] || [[ -n "${INPUT_QEMU}" ]]; then
+          bail "specifying the QEMU version is not yet supported for x32"
+        fi
+        case "${runner}" in
+          '' | qemu-system)
+            use_qemu_system=1
+            qemu_version='11.2'
+            ;;
+          native | none) ;;
           *) bail "unrecognized runner '${runner}'" ;;
         esac
         ;;
