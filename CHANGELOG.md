@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+- Support `csky-unknown-linux-gnuabiv2` and `csky-unknown-linux-gnuabiv2hf` on x86_64 Linux.
+
 - Update the default QEMU version from 11.1 to 11.2.
 
 - Remove `QEMU_CPU=Loongson-3A4000` for `mips64-*` and `mips64el-*` with QEMU 11.2 because it is no longer compatible with the legacy NaN encoding. This means that the default CPU for these targets with the default NaN encoding no longer supports MSA.

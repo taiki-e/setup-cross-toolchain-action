@@ -190,6 +190,8 @@ jobs:
 | `armv5te-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user, native (aarch64 Debian host only) | |
 | `armv7-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user, native (aarch64 Debian host only) | |
 | `armv7-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
+| `csky-unknown-linux-gnuabiv2` | x86_64 Ubuntu (22.04, 24.04) | qemu-user | tier3, experimental |
+| `csky-unknown-linux-gnuabiv2hf` | x86_64 Ubuntu (22.04, 24.04) | qemu-user | tier3, experimental |
 | `i586-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) [1] | native (x86_64 host only), qemu-user (default) | [7] |
 | `i686-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) [1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | [7] |
 | `loongarch64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [4] | qemu-user | experimental |
@@ -224,7 +226,9 @@ jobs:
 <!-- omit in toc -->
 #### <a name="qemu-user-runner"></a>qemu-user runner
 
-The current default QEMU version is 11.2.
+The current default QEMU version is 11.2 except for C-SKY.
+
+For C-SKY, specifying the QEMU version is not yet supported, and this action passes `-no-pie` to GCC because position-independent executables built with this toolchain crash under QEMU. Use `runner: none` to build without this workaround.
 
 We usually set QEMU CPU to `max` (or CPU newer than the default if `-cpu=max` is unavailable) to allow testing more CPU features. If you want to test for a specific CPU, you can override it by setting the `QEMU_CPU` environment variable.
 
@@ -241,7 +245,7 @@ You can select/pin the version by using `qemu` input option, or `@` syntax in `r
 - uses: taiki-e/setup-cross-toolchain-action@v1
   with:
     target: aarch64-unknown-linux-gnu
-    runner: qemu@11.2
+    runner: qemu-user@11.2
 ```
 
 Available QEMU versions: 7.2 - 11.2

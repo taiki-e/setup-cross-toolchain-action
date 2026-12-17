@@ -240,10 +240,42 @@ install_rust_cross_toolchain() {
       ;;
   esac
   docker rm -f -- rust-cross-toolchain >/dev/null
-  _sudo cp -r -- "${tmp}"/toolchain/. "${toolchain_dir}"/
+  case "${target}" in
+    csky-*)
+      toolchain_dir=$(mktemp -d "${RUNNER_TEMP:?}/csky.XXXXXXXXXX")/toolchain
+      mv -- "${tmp}"/toolchain "${toolchain_dir}"
+      rm -f -- "${toolchain_dir}"/bin/qemu-*
+      export PATH="${toolchain_dir}/bin:${PATH}"
+      printf '%s\n' "${toolchain_dir}/bin" >>"${GITHUB_PATH}"
+      ;;
+    *) _sudo cp -r -- "${tmp}"/toolchain/. "${toolchain_dir}"/ ;;
+  esac
   # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/test/entrypoint.sh#L47
   case "${target}" in
     aarch64_be-unknown-linux-gnu | armeb-unknown-linux-gnueabi* | arm-unknown-linux-gnueabihf) sysroot_dir="/usr/local/${target}/libc" ;;
+    csky-*)
+      # Both images ship the same multilib compiler, which defaults to soft float.
+      local multilib='' flags='' cc
+      if [[ "${target}" == *hf ]]; then
+        multilib=/ck860v/hard-fp
+        flags=' -march=ck860v -mhard-float'
+      fi
+      sysroot_dir="${toolchain_dir}/${target}/libc${multilib}"
+      if [[ -n "${use_qemu}" ]]; then
+        # PIEs built with this SDK crash on startup under qemu-cskyv2.
+        flags+=' -no-pie'
+        # Make the GCC runtime libraries visible under QEMU_LD_PREFIX.
+        ln -s -- "${toolchain_dir}/${target}/lib${multilib}"/*.so.* "${sysroot_dir}/lib/"
+      fi
+      for cc in gcc g++; do
+        rm -f -- "${toolchain_dir}/bin/${target}-${cc}"
+        cat >"${toolchain_dir}/bin/${target}-${cc}" <<EOF
+#!/bin/sh
+exec csky-abiv2-linux-${cc} "\$@"${flags}
+EOF
+        chmod +x "${toolchain_dir}/bin/${target}-${cc}"
+      done
+      ;;
     riscv32gc-unknown-linux-gnu) sysroot_dir="${toolchain_dir}/sysroot" ;;
     loongarch64-unknown-linux-gnu)
       sysroot_dir="${toolchain_dir}/target/usr"
@@ -375,10 +407,14 @@ install_qemu() {
     9.1) qemu_hash='9193b953d61d79a9845ccfaba5c277e97f06be938f579b3808aacb98d24ad718' ;;
     9.0)
       qemu_hash='60a817dfcbede362e791b125ff03e2ca404af7fc9ea28340ca6a3a0c86bfa529'
-      if [[ "${qemu_arch}" == 'armeb' ]]; then
+      case "${qemu_arch}" in
         # Use 9.0.2+ds-1 instead of 9.0.2+ds-2 for armeb. 9.0.2+ds-2 is broken for them.
-        qemu_hash=5f5b065ca1db760f33def2602f4f8468f91fd9b11c48393c5d6cd0553800df82
-      fi
+        armeb) qemu_hash=5f5b065ca1db760f33def2602f4f8468f91fd9b11c48393c5d6cd0553800df82 ;;
+        cskyv2)
+          qemu_full_version=9.0.0-xuantie-patched.1
+          qemu_hash='1a363cc98e492dd8d615040271a75aac54f91b7f2fda3d22107764f2ac80fe5c'
+          ;;
+      esac
       ;;
     8.2) qemu_hash='fe33e36ded2b4feff11b393398a2f7b2b010d8689447d8da298da7a9fe41bf96' ;;
     8.1) qemu_hash='9df64a1e67dbf84239e63e4795e47fe44ee0902fe914f1c7e1fbb45ffbba793b' ;;
@@ -457,6 +493,10 @@ register_binfmt() {
         armeb)
           magic='\x7fELF\x01\x02\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x28'
           mask='\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff'
+          ;;
+        cskyv2)
+          magic='\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\xfc\x00'
+          mask='\xff\xff\xff\xff\xff\xff\xff\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
           ;;
         i386)
           # i386
@@ -622,7 +662,7 @@ setup_linux_host() {
         case "${target}" in
           # (tier3) Toolchains for aarch64_be-linux-gnu/armeb-linux-gnueabi/riscv32-linux-gnu is not available in APT.
           # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh#L17
-          aarch64_be-unknown-linux-gnu | armeb-unknown-linux-gnueabi* | riscv32gc-unknown-linux-gnu | loongarch64-unknown-linux-gnu)
+          aarch64_be-unknown-linux-gnu | armeb-unknown-linux-gnueabi* | csky-unknown-linux-gnuabiv2 | csky-unknown-linux-gnuabiv2hf | riscv32gc-unknown-linux-gnu | loongarch64-unknown-linux-gnu)
             if [[ ${#packages[@]} -gt 0 ]]; then
               bail "'package' input option is not supported yet for ${target}"
             fi
@@ -1021,6 +1061,13 @@ EOF
         esac
         default_qemu_cpu=max
         ;;
+      csky-*)
+        qemu_arch=cskyv2
+        case "${target}" in
+          *hf) default_qemu_cpu=ck860v ;;
+          *) default_qemu_cpu=ck860 ;;
+        esac
+        ;;
       i?86-*)
         qemu_arch=i386
         ;;
@@ -1205,6 +1252,22 @@ case "${host}" in
     qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
     valgrind_version="${INPUT_VALGRIND:-"${default_valgrind_version}"}"
     case "${target}" in
+      csky-unknown-linux-gnuabiv2 | csky-unknown-linux-gnuabiv2hf)
+        if [[ "${host}" != x86_64-* ]]; then
+          bail "C-SKY toolchain is only available on x86_64 Linux"
+        fi
+        if [[ "${runner}" == 'qemu-user@'* ]] || [[ -n "${INPUT_QEMU}" ]]; then
+          bail "specifying the QEMU version is not yet supported for C-SKY"
+        fi
+        case "${runner}" in
+          '' | qemu-user)
+            use_qemu=1
+            qemu_version='9.0'
+            ;;
+          none) ;;
+          *) bail "unrecognized runner '${runner}'" ;;
+        esac
+        ;;
       *-linux-* | *-android*)
         case "${runner}" in
           '')

@@ -1,6 +1,8 @@
+abiv
 armeabi
 binfmt
 crabgrind
+cskyv
 CXXSTDLIB
 cygdrive
 haswell
@@ -8,6 +10,7 @@ hppa
 libclang
 libexec
 loong
+mhard
 mipsn
 mipsr
 multilib
@@ -23,5 +26,6 @@ winehq
 WINEPATH
 WINEPREFIX
 wineserver
+xuantie
 Zbuild
 Zdoctest
