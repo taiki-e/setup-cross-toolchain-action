@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+## [1.46.0] - 2026-12-17
+
 - Support `csky-unknown-linux-gnuabiv2` and `csky-unknown-linux-gnuabiv2hf` on x86_64 Linux.
 
 - Support `x86_64-unknown-linux-gnux32` on x86_64 Linux.
@@ -502,7 +504,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 Initial release
 
-[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.45.0...HEAD
+[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.46.0...HEAD
+[1.46.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.45.0...v1.46.0
 [1.45.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.1...v1.45.0
 [1.44.1]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.0...v1.44.1
 [1.44.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.43.1...v1.44.0
