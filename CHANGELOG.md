@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+- Fix compatibility issue with `cargo careful` on C-SKY Linux targets.
+
 - Remove `QEMU_CPU=max` for loongarch64 with QEMU 11.2 due to LL.D/SC.D instructions bug.
 
 ## [1.46.0] - 2026-12-17

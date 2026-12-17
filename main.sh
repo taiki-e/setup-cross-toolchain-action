@@ -255,7 +255,7 @@ install_rust_cross_toolchain() {
     aarch64_be-unknown-linux-gnu | armeb-unknown-linux-gnueabi* | arm-unknown-linux-gnueabihf) sysroot_dir="/usr/local/${target}/libc" ;;
     csky-*)
       # Both images ship the same multilib compiler, which defaults to soft float.
-      local multilib='' flags='' cc
+      local multilib='' flags='' no_pie='' cc
       if [[ "${target}" == *hf ]]; then
         multilib=/ck860v/hard-fp
         flags=' -march=ck860v -mhard-float'
@@ -263,15 +263,23 @@ install_rust_cross_toolchain() {
       sysroot_dir="${toolchain_dir}/${target}/libc${multilib}"
       if [[ -n "${use_qemu}" ]]; then
         # PIEs built with this SDK crash on startup under qemu-cskyv2.
-        flags+=' -no-pie'
+        no_pie=-no-pie
         # Make the GCC runtime libraries visible under QEMU_LD_PREFIX.
         ln -s -- "${toolchain_dir}/${target}/lib${multilib}"/*.so.* "${sysroot_dir}/lib/"
       fi
       for cc in gcc g++; do
         rm -f -- "${toolchain_dir}/bin/${target}-${cc}"
+        # With this SDK, a trailing -no-pie overrides -shared and pulls in crt1.o.
         cat >"${toolchain_dir}/bin/${target}-${cc}" <<EOF
 #!/bin/sh
-exec csky-abiv2-linux-${cc} "\$@"${flags}
+no_pie=${no_pie}
+for arg in "\$@"; do
+  if [ "\${arg}" = -shared ]; then
+    no_pie=''
+    break
+  fi
+done
+exec csky-abiv2-linux-${cc} "\$@"${flags} \${no_pie:+"\${no_pie}"}
 EOF
         chmod +x "${toolchain_dir}/bin/${target}-${cc}"
       done

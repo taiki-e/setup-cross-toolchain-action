@@ -132,6 +132,11 @@ case "${target}" in
   *-linux-musl* | *-wasi*) cargo_options+=(--no-default-features) ;;
 esac
 case "${target}" in
+  csky-*)
+    # The QEMU workaround for PIE executables must not override -shared.
+    "${target}-gcc" -fPIC -shared hello_c.c -o hello_c.so
+    "${target}-g++" -fPIC -shared hello_cpp.cpp -o hello_cpp.so
+    ;;
   # With static linking (default for target other than mips{,el}-unknown-linux-musl/mips64-openwrt-linux-musl)
   *-linux-musl*) export RUSTFLAGS="${base_rustflags} -C target-feature=+crt-static -C link-self-contained=yes" ;;
 esac
