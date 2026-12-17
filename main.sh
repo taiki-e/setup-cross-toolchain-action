@@ -1181,8 +1181,8 @@ EOF
       loongarch64-*)
         qemu_arch=loongarch64
         case "${qemu_version}" in
-          11.[0-1]) ;;
-          *) default_qemu_cpu=max ;;
+          # -cpu=max has bug around LL.D/SC.D instructions on 11.0+.
+          [7-9].* | 10.*) default_qemu_cpu=max ;;
         esac
         ;;
       m68k-*)

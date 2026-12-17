@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+- Remove `QEMU_CPU=max` for loongarch64 with QEMU 11.2 due to LL.D/SC.D instructions bug.
+
 ## [1.46.0] - 2026-12-17
 
 - Support `csky-unknown-linux-gnuabiv2` and `csky-unknown-linux-gnuabiv2hf` on x86_64 Linux.
