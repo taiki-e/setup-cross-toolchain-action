@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+## [1.46.1] - 2026-12-17
+
 - Fix compatibility issue with `cargo careful` on C-SKY Linux targets.
 
 - Remove `QEMU_CPU=max` for loongarch64 with QEMU 11.2 due to LL.D/SC.D instructions bug.
@@ -508,7 +510,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 Initial release
 
-[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.46.0...HEAD
+[Unreleased]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.46.1...HEAD
+[1.46.1]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.46.0...v1.46.1
 [1.46.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.45.0...v1.46.0
 [1.45.0]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.1...v1.45.0
 [1.44.1]: https://github.com/taiki-e/setup-cross-toolchain-action/compare/v1.44.0...v1.44.1
