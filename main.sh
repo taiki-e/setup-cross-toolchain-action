@@ -55,7 +55,7 @@ export RUSTUP_MAX_RETRIES=10
 # version as the default runner version.
 # NB: Sync with readme.
 # https://github.com/taiki-e/dockerfiles/pkgs/container/qemu-user
-default_qemu_version='11.1'
+default_qemu_version='11.2'
 # https://github.com/taiki-e/dockerfiles/pkgs/container/valgrind
 default_valgrind_version='3.28.1'
 # https://dl.winehq.org/wine-builds/ubuntu/pool/main/w/wine/
@@ -353,10 +353,10 @@ install_qemu() {
   case "${qemu_version}" in
     # https://github.com/taiki-e/qemu/releases
     11.2)
-      qemu_full_version=11.2.0-rc4-patched.0
+      qemu_full_version=11.2.0-patched.0
       case "${host_arch}" in
-        aarch64) qemu_hash='33a25f177b9d70efd423157a447d7dc171e14e06e0a58fd82ff97a59d7dcb7e3' ;;
-        x86_64) qemu_hash='b5a88e9d5ac1bb2765af07d5e70a121cd5a322ecf9faab11bf2c9be8c020e012' ;;
+        aarch64) qemu_hash='00757bf6aa0159b82258f7adfe9cb1eea3fdd2731a38abf0eff3127966ca7f7f' ;;
+        x86_64) qemu_hash='4c3ca0c04c7ba52f3a52a39a2a953623399fdf95e2d679f6f86f3a1ab3d3140a' ;;
       esac
       ;;
     11.1)
@@ -1051,8 +1051,13 @@ EOF
         if [[ "${target}" == *'n32' ]]; then
           qemu_arch="${qemu_arch/64/n32}"
         fi
-        # As of QEMU 6.1, only Loongson-3A4000 supports MSA instructions with mips64r5.
-        default_qemu_cpu=Loongson-3A4000 # no -cpu=max
+        case "${qemu_version}" in
+          # As of QEMU 11.2, only Loongson-3A4000 supports MSA instructions with mips64r5.
+          # https://github.com/qemu/qemu/blob/v11.2.0/target/mips/cpu-defs.c.inc
+          # In QEMU 11.2+, Loongson-3A4000 requires NaN2008 encoding.
+          # https://github.com/qemu/qemu/commit/524732d7df4fd6b4c663b9d4be5a40cdfe17a575
+          [7-9].* | 10.* | 11.[0-1]) default_qemu_cpu=Loongson-3A4000 ;;
+        esac
         ;;
       mipsisa32r6-* | mipsisa32r6el-*)
         qemu_arch="${target%%-*}"
