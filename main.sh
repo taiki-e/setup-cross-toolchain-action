@@ -218,6 +218,18 @@ install_llvm() {
   done
   printf '::endgroup::\n'
 }
+set_llvm_binutils() {
+  cat >>"${GITHUB_ENV}" <<EOF
+AR_${target_lower}=llvm-ar
+RANLIB_${target_lower}=llvm-ranlib
+AR=llvm-ar
+NM=llvm-nm
+STRIP=llvm-strip
+OBJCOPY=llvm-objcopy
+OBJDUMP=llvm-objdump
+READELF=llvm-readelf
+EOF
+}
 install_rust_cross_toolchain() {
   printf '::group::Install toolchain\n'
   rust_cross_toolchain_used=1
@@ -302,30 +314,15 @@ EOF
 CARGO_TARGET_${target_upper}_LINKER=${cc_target}${api_level}-clang
 CC_${target_lower}=${cc_target}${api_level}-clang
 CXX_${target_lower}=${cc_target}${api_level}-clang++
-AR_${target_lower}=llvm-ar
-RANLIB_${target_lower}=llvm-ranlib
-AR=llvm-ar
-NM=llvm-nm
-STRIP=llvm-strip
-OBJCOPY=llvm-objcopy
-OBJDUMP=llvm-objdump
-READELF=llvm-readelf
 EOF
       else
         cat >>"${GITHUB_ENV}" <<EOF
 CARGO_TARGET_${target_upper}_LINKER=${target}-clang
 CC_${target_lower}=${target}-clang
 CXX_${target_lower}=${target}-clang++
-AR_${target_lower}=llvm-ar
-RANLIB_${target_lower}=llvm-ranlib
-AR=llvm-ar
-NM=llvm-nm
-STRIP=llvm-strip
-OBJCOPY=llvm-objcopy
-OBJDUMP=llvm-objdump
-READELF=llvm-readelf
 EOF
       fi
+      set_llvm_binutils
       ;;
     wasm32-wasi)
       # Do not use prefixed Clang for wasi due to rustc 1.68.0 bug: https://github.com/rust-lang/rust/pull/109156
@@ -333,15 +330,8 @@ EOF
 CARGO_TARGET_${target_upper}_LINKER=clang
 CC_${target_lower}=clang
 CXX_${target_lower}=clang++
-AR_${target_lower}=llvm-ar
-RANLIB_${target_lower}=llvm-ranlib
-AR=llvm-ar
-NM=llvm-nm
-STRIP=llvm-strip
-OBJCOPY=llvm-objcopy
-OBJDUMP=llvm-objdump
-READELF=llvm-readelf
 EOF
+      set_llvm_binutils
       ;;
     *)
       if type -P "${target}-gcc" >/dev/null; then
@@ -359,15 +349,8 @@ EOF
 CARGO_TARGET_${target_upper}_LINKER=${target}-clang
 CC_${target_lower}=${target}-clang
 CXX_${target_lower}=${target}-clang++
-AR_${target_lower}=llvm-ar
-RANLIB_${target_lower}=llvm-ranlib
-AR=llvm-ar
-NM=llvm-nm
-STRIP=llvm-strip
-OBJCOPY=llvm-objcopy
-OBJDUMP=llvm-objdump
-READELF=llvm-readelf
 EOF
+        set_llvm_binutils
       else
         bail "internal error: no linker found for ${target}"
       fi
