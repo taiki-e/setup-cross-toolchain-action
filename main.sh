@@ -389,10 +389,10 @@ install_qemu() {
   case "${qemu_version}" in
     # https://github.com/taiki-e/qemu/releases
     11.2)
-      qemu_full_version=11.2.0-patched.0
+      qemu_full_version=11.2.0-patched.1
       case "${host_arch}" in
-        aarch64) qemu_hash='00757bf6aa0159b82258f7adfe9cb1eea3fdd2731a38abf0eff3127966ca7f7f' ;;
-        x86_64) qemu_hash='4c3ca0c04c7ba52f3a52a39a2a953623399fdf95e2d679f6f86f3a1ab3d3140a' ;;
+        aarch64) qemu_hash='9c92d0d81e1ab1f9d2855d5767f492bc3180a5bb40ef33a23ed28925aaa80626' ;;
+        x86_64) qemu_hash='6d665d18b966af494ab46a01ca644d032e936451985e54119cf343288c309188' ;;
       esac
       ;;
     11.1)
@@ -471,8 +471,8 @@ install_qemu_system_x32() {
   local image_dir="${runner_tmp}/qemu-system-x32"
   mkdir -p -- "${image_dir}/bin"
   local root="${tmp}/root"
-  local qemu_full_version=11.2.0-patched.0
-  local qemu_hash=701eda2ddba1025d4f59766a46b58052a79e3aaadd624a30e517340f7918d1da
+  local qemu_full_version=11.2.0-patched.1
+  local qemu_hash=ce97c7d9e7dc693ed8ab2427c113e8998ba7dc143ed19b89e66b9a378a5574d4
   retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-system.tar.zst" \
     "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-x86_64-linux.tar.zst"
   sha256sum -c - >/dev/null <<<"${qemu_hash} *${tmp}/qemu-system.tar.zst"
