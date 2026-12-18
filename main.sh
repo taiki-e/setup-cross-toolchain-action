@@ -39,13 +39,9 @@ normalize_comma_or_space_separated() {
     sed -E 's/ +/,/g; s/^.//' <<<" ${list} "
   fi
 }
-_sudo() {
-  if type -P sudo >/dev/null; then
-    sudo "$@"
-  else
-    "$@"
-  fi
-}
+if ! type -P sudo >/dev/null; then
+  sudo() { "$@"; }
+fi
 
 export DEBIAN_FRONTEND=noninteractive
 export CARGO_NET_RETRY=10
@@ -158,14 +154,14 @@ mkdir -- "${tmp}"
 install_apt_packages() {
   if [[ ${#apt_packages[@]} -gt 0 ]]; then
     if [[ -n "${dpkg_add_architecture}" ]]; then
-      _sudo dpkg --add-architecture "${dpkg_add_architecture}"
+      sudo dpkg --add-architecture "${dpkg_add_architecture}"
       case "${host}" in
         x86_64*)
           case "${dpkg_add_architecture}" in
             amd64 | i386) ;;
             *)
               # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
-              _sudo tee -a -- /etc/apt/apt-mirrors.txt <<EOF
+              sudo tee -a -- /etc/apt/apt-mirrors.txt <<EOF
 http://ports.ubuntu.com/ubuntu-ports/	priority:10
 EOF
               ;;
@@ -174,11 +170,11 @@ EOF
       esac
       dpkg_add_architecture=''
     fi
-    retry _sudo apt-get -o Acquire::Retries=10 -qq update
-    if ! retry _sudo apt-get -o Acquire::Retries=10 -o Dpkg::Use-Pty=0 install -y --no-install-recommends "${apt_packages[@]}"; then
+    retry sudo apt-get -o Acquire::Retries=10 -qq update
+    if ! retry sudo apt-get -o Acquire::Retries=10 -o Dpkg::Use-Pty=0 install -y --no-install-recommends "${apt_packages[@]}"; then
       # Workaround for https://github.com/taiki-e/setup-cross-toolchain-action/issues/15
-      _sudo apt-get -o Acquire::Retries=10 -o Dpkg::Use-Pty=0 upgrade -y
-      _sudo apt-get -o Acquire::Retries=10 -o Dpkg::Use-Pty=0 install -y --no-install-recommends "${apt_packages[@]}"
+      sudo apt-get -o Acquire::Retries=10 -o Dpkg::Use-Pty=0 upgrade -y
+      sudo apt-get -o Acquire::Retries=10 -o Dpkg::Use-Pty=0 install -y --no-install-recommends "${apt_packages[@]}"
     fi
     apt_packages=()
   fi
@@ -205,10 +201,10 @@ install_llvm() {
   case "${codename}" in
     noble | trixie | resolute) ;;
     *)
-      _sudo mkdir -pm755 -- /etc/apt/keyrings
+      sudo mkdir -pm755 -- /etc/apt/keyrings
       retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 https://apt.llvm.org/llvm-snapshot.gpg.key \
-        | _sudo gpg --dearmor -o /etc/apt/keyrings/llvm-snapshot.gpg
-      _sudo tee -- "/etc/apt/sources.list.d/llvm-toolchain-${codename}-${llvm_version}.list" >/dev/null \
+        | sudo gpg --dearmor -o /etc/apt/keyrings/llvm-snapshot.gpg
+      sudo tee -- "/etc/apt/sources.list.d/llvm-toolchain-${codename}-${llvm_version}.list" >/dev/null \
         <<<"deb [signed-by=/etc/apt/keyrings/llvm-snapshot.gpg] https://apt.llvm.org/${codename}/ llvm-toolchain-${codename}-${llvm_version} main"
       ;;
   esac
@@ -224,7 +220,7 @@ install_llvm() {
   install_apt_packages
   for tool in /usr/bin/clang*-"${llvm_version}" /usr/bin/llvm-*-"${llvm_version}" /usr/bin/*lld*-"${llvm_version}" /usr/bin/wasm-ld-"${llvm_version}"; do
     local link="${tool%"-${llvm_version}"}"
-    _sudo update-alternatives --install "${link}" "${link##*/}" "${tool}" 100
+    sudo update-alternatives --install "${link}" "${link##*/}" "${tool}" 100
   done
   printf '::endgroup::\n'
 }
@@ -284,7 +280,7 @@ install_rust_cross_toolchain() {
   case "${target}" in
     aarch64-pc-windows-gnullvm)
       docker cp -- "rust-cross-toolchain:/opt/wine-arm64" "${tmp}"/wine-arm64
-      _sudo cp -r -- "${tmp}"/wine-arm64 /opt/wine-arm64
+      sudo cp -r -- "${tmp}"/wine-arm64 /opt/wine-arm64
       ;;
   esac
   docker rm -f -- rust-cross-toolchain >/dev/null
@@ -296,7 +292,7 @@ install_rust_cross_toolchain() {
       export PATH="${toolchain_dir}/bin:${PATH}"
       printf '%s\n' "${toolchain_dir}/bin" >>"${GITHUB_PATH}"
       ;;
-    *) _sudo cp -r -- "${tmp}"/toolchain/. "${toolchain_dir}"/ ;;
+    *) sudo cp -r -- "${tmp}"/toolchain/. "${toolchain_dir}"/ ;;
   esac
   # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/test/entrypoint.sh#L47
   case "${target}" in
@@ -447,14 +443,14 @@ install_qemu() {
     sha256sum -c - >/dev/null <<<"${qemu_hash:?} *${tmp}/qemu-user.tar.zst"
     # tar xf on ubuntu 18.04 doesn't recognize tar.zstd.
     zstd -dc "${tmp}/qemu-user.tar.zst" | tar xf - -C "${tmp}"
-    _sudo mv -- "${tmp}/qemu-user/bin/qemu-${qemu_arch}" "${qemu_bin_dir}"/
+    sudo mv -- "${tmp}/qemu-user/bin/qemu-${qemu_arch}" "${qemu_bin_dir}"/
   else
     # TODO: move old versions to https://github.com/taiki-e/qemu?
     install_docker
     retry docker create --name qemu-user "ghcr.io/taiki-e/qemu-user@sha256:${qemu_hash:?}"
     docker cp -- "qemu-user:/usr/bin/qemu-${qemu_arch}" "${tmp}/qemu-${qemu_arch}"
     docker rm -f -- qemu-user >/dev/null
-    _sudo mv -- "${tmp}/qemu-${qemu_arch}" "${qemu_bin_dir}"/
+    sudo mv -- "${tmp}/qemu-${qemu_arch}" "${qemu_bin_dir}"/
   fi
   x "qemu-${qemu_arch}" --version
   printf '::endgroup::\n'
@@ -464,9 +460,9 @@ install_qemu_system_x32() {
   apt_packages+=(busybox-static cpio)
   install_apt_packages
   # https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/
-  _sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
-  _sudo udevadm control --reload-rules
-  _sudo udevadm trigger --name-match=kvm
+  sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
+  sudo udevadm control --reload-rules
+  sudo udevadm trigger --name-match=kvm
 
   local image_dir="${runner_tmp}/qemu-system-x32"
   mkdir -p -- "${image_dir}/bin"
@@ -561,11 +557,11 @@ EOF
 register_binfmt() {
   printf '::group::Register binfmt\n'
   if [[ ! -d /proc/sys/fs/binfmt_misc ]]; then
-    _sudo /sbin/modprobe binfmt_misc
+    sudo /sbin/modprobe binfmt_misc
   fi
   if [[ ! -f /proc/sys/fs/binfmt_misc/register ]]; then
     # TODO: return with failure instead of exit for unprivileged containers
-    _sudo mount binfmt_misc -t binfmt_misc /proc/sys/fs/binfmt_misc
+    sudo mount binfmt_misc -t binfmt_misc /proc/sys/fs/binfmt_misc
   fi
   printf '%s\n' "Setting ${runner_path} as binfmt interpreter for ${target}"
   local magic
@@ -605,12 +601,12 @@ register_binfmt() {
           # i386
           magic='\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x03\x00'
           mask='\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
-          _sudo tee -- /proc/sys/fs/binfmt_misc/register >/dev/null \
+          sudo tee -- /proc/sys/fs/binfmt_misc/register >/dev/null \
             <<<":${target}-i386:M::${magic}:${mask}:${runner_path}:F"
           # i486
           magic='\x7fELF\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x02\x00\x06\x00'
           mask='\xff\xff\xff\xff\xff\xfe\xfe\x00\xff\xff\xff\xff\xff\xff\xff\xff\xfe\xff\xff\xff'
-          _sudo tee -- /proc/sys/fs/binfmt_misc/register >/dev/null \
+          sudo tee -- /proc/sys/fs/binfmt_misc/register >/dev/null \
             <<<":${target}-i486:M::${magic}:${mask}:${runner_path}:F"
           printf '::endgroup::\n'
           return
@@ -712,7 +708,7 @@ register_binfmt() {
       ;;
     *) bail "internal error: unrecognized register_binfmt argument '$1'" ;;
   esac
-  _sudo tee -- /proc/sys/fs/binfmt_misc/register >/dev/null \
+  sudo tee -- /proc/sys/fs/binfmt_misc/register >/dev/null \
     <<<":${target}:M::${magic}:${mask}:${runner_path}:F"
   printf '::endgroup::\n'
 }
@@ -727,7 +723,7 @@ install_valgrind() {
   retry docker create --name valgrind "ghcr.io/taiki-e/valgrind:${valgrind_version}-${valgrind_arch}-dist"
   docker cp -- valgrind:/valgrind "${tmp}"/valgrind
   docker rm -f -- valgrind >/dev/null
-  _sudo cp -r -- "${tmp}"/valgrind/. /usr/
+  sudo cp -r -- "${tmp}"/valgrind/. /usr/
   printf '::endgroup::\n'
 }
 install_docker() {
@@ -852,7 +848,7 @@ setup_linux_host() {
                         arm-* | armv6*)
                           # abi.cp15_barrier is set to 1 by default on AArch64 Linux.
                           # https://github.com/rust-lang/rust/issues/60605
-                          _sudo tee -- /proc/sys/abi/cp15_barrier <<<"2"
+                          sudo tee -- /proc/sys/abi/cp15_barrier <<<"2"
                           ;;
                       esac
                       ;;
@@ -909,7 +905,7 @@ EOF
               apt_packages+=(e2tools)
             fi
             install_apt_packages
-            _sudo mkdir -p -- /system/{bin,lib,lib64}
+            sudo mkdir -p -- /system/{bin,lib,lib64}
             # /data may conflict with the existing directory.
             data_dir="${runner_tmp}/data"
             mkdir -p -- "${data_dir}"
@@ -949,12 +945,12 @@ EOF
               "https://dl.google.com/android/repository/sys-img/android/${file}"
             unzip -q "${file}" "${arch}/system.img"
             for bin in "linker${prefix}" sh; do
-              _sudo e2cp -p "${arch}/system.img:/bin/${bin}" "/system/bin/"
+              sudo e2cp -p "${arch}/system.img:/bin/${bin}" "/system/bin/"
             done
             for lib in "${toolchain_dir}/sysroot/usr/lib/${lib_target}/${img_api_level}"/*.so; do
-              _sudo e2cp -p "${arch}/system.img:/lib${prefix}/${lib##*/}" "/system/lib${prefix}/"
+              sudo e2cp -p "${arch}/system.img:/lib${prefix}/${lib##*/}" "/system/lib${prefix}/"
             done
-            _sudo cp -- "${toolchain_dir}/sysroot/usr/lib/${lib_target}/libc++_shared.so" "/system/lib${prefix}/"
+            sudo cp -- "${toolchain_dir}/sysroot/usr/lib/${lib_target}/libc++_shared.so" "/system/lib${prefix}/"
             popd >/dev/null
             cat >>"${GITHUB_ENV}" <<EOF
 ANDROID_DATA=${data_dir}
@@ -1016,7 +1012,7 @@ EOF
                   wine@*) bail "specifying Wine version for AArch64 Windows is not yet supported" ;;
                   *) bail "unrecognized runner '${runner}'" ;;
                 esac
-                _sudo cp -- "${wine_root}"/lib/ld-linux-aarch64.so.1 /lib/
+                sudo cp -- "${wine_root}"/lib/ld-linux-aarch64.so.1 /lib/
                 qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
                 install_qemu
                 x "${wine_exe}" --version
@@ -1037,7 +1033,7 @@ EOF
                 esac
                 case "${id}:${version_id}" in
                   ubuntu:1?.* | ubuntu:2[0-4].* | ubuntu:25.04 | debian:[0-9] | debian:1[0-3])
-                    _sudo dpkg --add-architecture i386
+                    sudo dpkg --add-architecture i386
                     ;;
                 esac
                 if [[ "${codename}" == 'resolute' ]] && [[ "${wine_version}" == '10.0.0.0' ]]; then
@@ -1048,16 +1044,16 @@ EOF
                   apt_packages+=(wine wine32 wine64)
                 else
                   distro=$(grep -E '^ID=' /etc/os-release | cut -d= -f2)
-                  _sudo mkdir -pm755 -- /etc/apt/keyrings
+                  sudo mkdir -pm755 -- /etc/apt/keyrings
                   if ! type -P curl >/dev/null; then
                     apt_packages+=(ca-certificates curl)
                     install_apt_packages
                   fi
                   retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 https://dl.winehq.org/wine-builds/winehq.key \
-                    | _sudo tee -- /etc/apt/keyrings/winehq-archive.key >/dev/null
+                    | sudo tee -- /etc/apt/keyrings/winehq-archive.key >/dev/null
                   retry curl --proto '=https' --tlsv1.2 -fsSLR --retry 10 \
                     "https://dl.winehq.org/wine-builds/${distro}/dists/${codename}/winehq-${codename}.sources" \
-                    | _sudo tee -- "/etc/apt/sources.list.d/winehq-${codename}.sources" >/dev/null
+                    | sudo tee -- "/etc/apt/sources.list.d/winehq-${codename}.sources" >/dev/null
                   if [[ "${wine_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
                     wine_branch=stable
                   elif [[ "${wine_version}" =~ ^[0-9]+\.[0-9]+$ ]]; then
@@ -1308,9 +1304,9 @@ EOF
       # The interpreter for sparc-linux-gnu is /lib/ld-linux.so.2,
       # so lib/ld-linux.so.2 must be target sparc-linux-gnu to run binaries on qemu-user.
       toolchain_dir=/usr
-      _sudo rm -rf -- "${toolchain_dir:?}/${apt_target}/lib"
-      _sudo rm -rf -- "${toolchain_dir:?}/${apt_target}/lib64"
-      _sudo ln -s -- lib32 "${toolchain_dir}/${apt_target}/lib"
+      sudo rm -rf -- "${toolchain_dir:?}/${apt_target}/lib"
+      sudo rm -rf -- "${toolchain_dir:?}/${apt_target}/lib64"
+      sudo ln -s -- lib32 "${toolchain_dir}/${apt_target}/lib"
       gcc_version="$("${apt_target}"-gcc --version | sed -En '1 s/^.*\) //p')"
       common_flags="-m32 -mv8plus -L${toolchain_dir}/${apt_target}/lib32 -L${toolchain_dir}/${apt_target}/lib/gcc-cross/${apt_target}/${gcc_version}/32"
       cat >"/usr/local/bin/${target}-gcc" <<EOF2
