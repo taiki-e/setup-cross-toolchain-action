@@ -142,8 +142,18 @@ target_lower="${target//-/_}"
 target_lower="${target_lower//./_}"
 target_upper=$(tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
 rustup_target_list=$(rustup target list | cut -d' ' -f1)
-tmp=$(mktemp -d)
-trap -- 'rm -rf -- "${tmp:?}"' EXIT
+runner_tmp=$(mktemp -d "${RUNNER_TEMP:?}/setup-cross-toolchain-action.XXXXXXXXXX")
+tmp="${runner_tmp}/tmp"
+cleanup() {
+  if [[ $? -ne 0 ]]; then
+    rm -rf -- "${runner_tmp:?}"
+  else
+    rm -rf -- "${tmp:?}"
+    rmdir -- "${runner_tmp}" 2>/dev/null || true
+  fi
+}
+trap -- cleanup EXIT
+mkdir -- "${tmp}"
 
 install_apt_packages() {
   if [[ ${#apt_packages[@]} -gt 0 ]]; then
@@ -280,7 +290,7 @@ install_rust_cross_toolchain() {
   docker rm -f -- rust-cross-toolchain >/dev/null
   case "${target}" in
     csky-*)
-      toolchain_dir=$(mktemp -d "${RUNNER_TEMP:?}/csky.XXXXXXXXXX")/toolchain
+      toolchain_dir="${runner_tmp}/${target}"
       mv -- "${tmp}"/toolchain "${toolchain_dir}"
       rm -f -- "${toolchain_dir}"/bin/qemu-*
       export PATH="${toolchain_dir}/bin:${PATH}"
@@ -458,8 +468,9 @@ install_qemu_system_x32() {
   _sudo udevadm control --reload-rules
   _sudo udevadm trigger --name-match=kvm
 
-  local image_dir root="${tmp}/root"
-  image_dir=$(mktemp -d "${RUNNER_TEMP:?}/qemu-system-x32.XXXXXXXXXX")
+  local image_dir="${runner_tmp}/qemu-system-x32"
+  mkdir -p -- "${image_dir}/bin"
+  local root="${tmp}/root"
   local qemu_full_version=11.2.0-patched.0
   local qemu_hash=701eda2ddba1025d4f59766a46b58052a79e3aaadd624a30e517340f7918d1da
   retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-system.tar.zst" \
@@ -494,12 +505,12 @@ EOF
   find . -print0 | cpio --quiet --null --create --format=newc --owner=0:0 | gzip -1 \
     >"${image_dir}/initrd.gz"
   popd >/dev/null
-  cat >"${image_dir}/qemu-system-x32" <<'EOF'
+  cat >"${image_dir}/bin/qemu-system-x32" <<'EOF'
 #!/usr/bin/env bash
 set -CeEuo pipefail
 IFS=$'\n\t'
-image_dir=$(dirname -- "$0")
-tmp=$(mktemp -d)
+image_dir=$(cd -- "$(dirname -- "$0")/.." && pwd)
+tmp=$(mktemp -d "${image_dir}/run.XXXXXXXXXX")
 trap -- 'rm -rf -- "${tmp:?}"' EXIT
 install -m 0755 -- "$1" "${tmp}/test"
 shift
@@ -540,8 +551,10 @@ if [[ ! "${status}" =~ ^[0-9]{1,3}$ ]] || ((status > 255)); then
 fi
 exit "${status}"
 EOF
-  chmod +x "${image_dir}/qemu-system-x32"
-  printf 'CARGO_TARGET_%s_RUNNER=%s\n' "${target_upper}" "${image_dir}/qemu-system-x32" >>"${GITHUB_ENV}"
+  chmod +x "${image_dir}/bin/qemu-system-x32"
+  # Cargo splits the runner on whitespace, including spaces in RUNNER_TEMP.
+  printf '%s\n' "${image_dir}/bin" >>"${GITHUB_PATH}"
+  printf 'CARGO_TARGET_%s_RUNNER=qemu-system-x32\n' "${target_upper}" >>"${GITHUB_ENV}"
   printf '::endgroup::\n'
 }
 # Refs: https://github.com/qemu/qemu/blob/v10.2.0/scripts/qemu-binfmt-conf.sh
@@ -898,7 +911,7 @@ EOF
             install_apt_packages
             _sudo mkdir -p -- /system/{bin,lib,lib64}
             # /data may conflict with the existing directory.
-            data_dir="${HOME}/.setup-cross-toolchain-action/data"
+            data_dir="${runner_tmp}/data"
             mkdir -p -- "${data_dir}"
             case "${target}" in
               aarch64* | arm64*)
@@ -930,6 +943,7 @@ EOF
             case "${target}" in
               x86_64* | aarch64* | arm64*) prefix='64' ;;
             esac
+            pushd -- "${tmp}" >/dev/null
             # Note that due to the Android SDK license, rust-cross-toolchain cannot redistribute sys-img distributed by Google.
             retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -O \
               "https://dl.google.com/android/repository/sys-img/android/${file}"
@@ -941,8 +955,7 @@ EOF
               _sudo e2cp -p "${arch}/system.img:/lib${prefix}/${lib##*/}" "/system/lib${prefix}/"
             done
             _sudo cp -- "${toolchain_dir}/sysroot/usr/lib/${lib_target}/libc++_shared.so" "/system/lib${prefix}/"
-            rm -- "${file}"
-            rm -rf -- "${arch}"
+            popd >/dev/null
             cat >>"${GITHUB_ENV}" <<EOF
 ANDROID_DATA=${data_dir}
 ANDROID_DNS_MODE=local
@@ -1078,23 +1091,22 @@ EOF
                 winepath="/usr/lib/gcc/${apt_target}/${gcc_lib};/usr/${apt_target}/lib"
                 ;;
             esac
-            runner_path="/usr/local/bin/${target}-runner"
-            cat >".${target}-runner.tmp" <<EOF
+            mkdir -p -- "${runner_tmp}/home/.wine" "${runner_tmp}/bin"
+            if ! HOME="${runner_tmp}/home" WINEPREFIX="${runner_tmp}/home/.wine" "${wineboot}" >"${tmp}/wineboot.log" 2>&1; then
+              cat -- "${tmp}/wineboot.log" >&2
+              bail "failed to initialize Wine"
+            fi
+            runner_path="${runner_tmp}/bin/${target}-runner"
+            cat >"${runner_path}" <<EOF
 #!/bin/sh
 set -eu
-export HOME=/tmp/home
-mkdir -p -- "\${HOME}"/.wine
-export WINEPREFIX=/tmp/wine
-mkdir -p -- "\${WINEPREFIX}"
-if [ ! -e /tmp/WINEBOOT ]; then
-    ${wineboot} &>/dev/null
-    printf '' >/tmp/WINEBOOT
-fi
+HOME=\$(cd -- "\$(dirname -- "\$0")/../home" && pwd)
+export HOME WINEPREFIX="\${HOME}/.wine"
 export WINEPATH="${winepath};\${WINEPATH:-}"
 exec ${wine_exe} "\$@"
 EOF
-            chmod +x ".${target}-runner.tmp"
-            _sudo mv -- ".${target}-runner.tmp" "${runner_path}"
+            chmod +x "${runner_path}"
+            printf '%s\n' "${runner_tmp}/bin" >>"${GITHUB_PATH}"
             register_binfmt wine
             ;;
         esac
@@ -1103,7 +1115,8 @@ EOF
     esac
   fi
   if [[ -n "${sysroot_dir:-}" ]]; then
-    printf '%s\n' "BINDGEN_EXTRA_CLANG_ARGS_${target_lower}=--sysroot=${sysroot_dir}" >>"${GITHUB_ENV}"
+    # bindgen splits this value using shell quoting rules.
+    printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=--sysroot=%q\n' "${target_lower}" "${sysroot_dir}" >>"${GITHUB_ENV}"
   fi
 
   if [[ -n "${use_qemu_system}" ]]; then
@@ -1462,25 +1475,12 @@ case "${host}" in
           i?86*) host_arch=i686 ;;
           *) bail "unrecognized host '${host}'" ;;
         esac
-        canonicalize_windows_path() {
-          local t="$1"
-          if [[ "${t}" == '/cygdrive/'* ]]; then
-            t="${t#/cygdrive}"
-          fi
-          if [[ "${t}" == '/c/'* ]]; then
-            t="${t/\/c\//C:\\}"
-          fi
-          printf '%s\n' "${t//\//\\}"
-        }
-        mkdir -p -- "${HOME}/.setup-cross-toolchain-action"
-        pushd -- "${HOME}/.setup-cross-toolchain-action" >/dev/null
-        retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o tmp.zip \
+        retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}"/llvm-mingw.zip \
           "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}.zip"
-        7z x tmp.zip -bso0 -bsp0
-        rm -- tmp.zip
+        pushd -- "${runner_tmp}" >/dev/null
+        7z x "${tmp}"/llvm-mingw.zip -bso0 -bsp0
         popd >/dev/null
-        bin_dir=$(canonicalize_windows_path "${HOME}/.setup-cross-toolchain-action/llvm-mingw-${toolchain_version}-ucrt-${host_arch}/bin")
-        printf '%s\n' "${bin_dir}" >>"${GITHUB_PATH}"
+        cygpath -w "${runner_tmp}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}/bin" >>"${GITHUB_PATH}"
         ;;
     esac
     ;;
