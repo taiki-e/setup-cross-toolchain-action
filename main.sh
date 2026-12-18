@@ -1304,10 +1304,8 @@ EOF
   install_apt_packages
 
   case "${valgrind_arch}" in
-    '') ;;                        # not installed
-    ppc64el | riscv64 | s390x) ;; # build-only
     # Run after install_apt_packages because libc6-dbg is needed.
-    *) x valgrind --version ;;
+    arm64 | i386 | amd64) x valgrind --version ;;
   esac
 
   case "${target}" in
