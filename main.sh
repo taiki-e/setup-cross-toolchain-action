@@ -218,6 +218,32 @@ install_llvm() {
   done
   printf '::endgroup::\n'
 }
+set_gcc() {
+  local prefix="$1"
+  local suffix="${2:-}"
+  cat >>"${GITHUB_ENV}" <<EOF
+CARGO_TARGET_${target_upper}_LINKER=${prefix}gcc${suffix}
+CC_${target_lower}=${prefix}gcc${suffix}
+CXX_${target_lower}=${prefix}g++${suffix}
+EOF
+}
+set_clang() {
+  local prefix="$1"
+  cat >>"${GITHUB_ENV}" <<EOF
+CARGO_TARGET_${target_upper}_LINKER=${prefix}clang
+CC_${target_lower}=${prefix}clang
+CXX_${target_lower}=${prefix}clang++
+EOF
+}
+set_gnu_binutils() {
+  local prefix="$1"
+  cat >>"${GITHUB_ENV}" <<EOF
+AR_${target_lower}=${prefix}ar
+RANLIB_${target_lower}=${prefix}ranlib
+STRIP=${prefix}strip
+OBJDUMP=${prefix}objdump
+EOF
+}
 set_llvm_binutils() {
   cat >>"${GITHUB_ENV}" <<EOF
 AR_${target_lower}=llvm-ar
@@ -310,46 +336,23 @@ EOF
           arm* | thumb*) cc_target=armv7a-linux-androideabi ;;
           *) cc_target="${target}" ;;
         esac
-        cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${cc_target}${api_level}-clang
-CC_${target_lower}=${cc_target}${api_level}-clang
-CXX_${target_lower}=${cc_target}${api_level}-clang++
-EOF
+        set_clang "${cc_target}${api_level}-"
       else
-        cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${target}-clang
-CC_${target_lower}=${target}-clang
-CXX_${target_lower}=${target}-clang++
-EOF
+        set_clang "${target}-"
       fi
       set_llvm_binutils
       ;;
     wasm32-wasi)
       # Do not use prefixed Clang for wasi due to rustc 1.68.0 bug: https://github.com/rust-lang/rust/pull/109156
-      cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=clang
-CC_${target_lower}=clang
-CXX_${target_lower}=clang++
-EOF
+      set_clang ''
       set_llvm_binutils
       ;;
     *)
       if type -P "${target}-gcc" >/dev/null; then
-        cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${target}-gcc
-CC_${target_lower}=${target}-gcc
-CXX_${target_lower}=${target}-g++
-AR_${target_lower}=${target}-ar
-RANLIB_${target_lower}=${target}-ranlib
-STRIP=${target}-strip
-OBJDUMP=${target}-objdump
-EOF
+        set_gcc "${target}-"
+        set_gnu_binutils "${target}-"
       elif type -P "${target}-clang" >/dev/null; then
-        cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${target}-clang
-CC_${target_lower}=${target}-clang
-CXX_${target_lower}=${target}-clang++
-EOF
+        set_clang "${target}-"
         set_llvm_binutils
       else
         bail "internal error: no linker found for ${target}"
@@ -852,26 +855,11 @@ setup_linux_host() {
             # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh
             sysroot_dir="/usr/${apt_target}"
             case "${target}" in
-              sparc-*)
-                cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${target}-gcc
-CC_${target_lower}=${target}-gcc
-CXX_${target_lower}=${target}-g++
-EOF
-                ;;
-              *)
-                cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${apt_target}-gcc
-CC_${target_lower}=${apt_target}-gcc
-CXX_${target_lower}=${apt_target}-g++
-EOF
-                ;;
+              sparc-*) set_gcc "${target}-" ;;
+              *) set_gcc "${apt_target}-" ;;
             esac
+            set_gnu_binutils "${apt_target}-"
             cat >>"${GITHUB_ENV}" <<EOF
-AR_${target_lower}=${apt_target}-ar
-RANLIB_${target_lower}=${apt_target}-ranlib
-STRIP=${apt_target}-strip
-OBJDUMP=${apt_target}-objdump
 PKG_CONFIG_PATH=/usr/lib/${apt_target}/pkgconfig:${PKG_CONFIG_PATH:-}
 PKG_CONFIG_SYSROOT_DIR=${sysroot_dir}
 EOF
@@ -994,15 +982,8 @@ EOF
             apt_target="${arch}-w64-mingw32"
             apt_packages+=("g++-mingw-w64-${arch/_/-}")
             sysroot_dir="/usr/${apt_target}"
-            cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${apt_target}-gcc-posix
-CC_${target_lower}=${apt_target}-gcc-posix
-CXX_${target_lower}=${apt_target}-g++-posix
-AR_${target_lower}=${apt_target}-ar
-RANLIB_${target_lower}=${apt_target}-ranlib
-STRIP=${apt_target}-strip
-OBJDUMP=${apt_target}-objdump
-EOF
+            set_gcc "${apt_target}-" '-posix'
+            set_gnu_binutils "${apt_target}-"
             ;;
         esac
         case "${runner}" in
