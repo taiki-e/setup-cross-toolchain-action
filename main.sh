@@ -1383,7 +1383,7 @@ case "${host}" in
                   case "${target}" in
                     aarch64-*) ;;
                     arm* | thumb*)
-                      if ! lscpu | grep -Eq 'CPU.*32-bit'; then
+                      if ! grep -Eq 'CPU.*32-bit' < <(lscpu); then
                         use_qemu=1
                       fi
                       ;;
@@ -1489,7 +1489,7 @@ if grep -Fxq -- "${target}" <<<"${rustup_target_list}"; then
   fi
   # Note: -Z doctest-xcompile stabilized in Rust 1.89 wasn't compatible with -Z build-std.
   if [[ "${rustc_version}" =~ nightly|dev ]]; then
-    if cargo -Z help | grep -Eq '\bZ doctest-xcompile\b'; then
+    if grep -Eq '\bZ doctest-xcompile\b' < <(cargo -Z help); then
       printf 'DOCTEST_XCOMPILE=-Zdoctest-xcompile\n' >>"${GITHUB_ENV}"
     fi
   fi
