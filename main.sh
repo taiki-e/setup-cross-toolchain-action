@@ -280,7 +280,7 @@ install_rust_cross_toolchain() {
   case "${target}" in
     aarch64-pc-windows-gnullvm)
       docker cp -- "rust-cross-toolchain:/opt/wine-arm64" "${tmp}"/wine-arm64
-      sudo cp -r -- "${tmp}"/wine-arm64 /opt/wine-arm64
+      sudo cp -R -- "${tmp}"/wine-arm64 /opt/wine-arm64
       ;;
   esac
   docker rm -f -- rust-cross-toolchain >/dev/null
@@ -292,7 +292,7 @@ install_rust_cross_toolchain() {
       export PATH="${toolchain_dir}/bin:${PATH}"
       printf '%s\n' "${toolchain_dir}/bin" >>"${GITHUB_PATH}"
       ;;
-    *) sudo cp -r -- "${tmp}"/toolchain/. "${toolchain_dir}"/ ;;
+    *) sudo cp -R -- "${tmp}"/toolchain/. "${toolchain_dir}"/ ;;
   esac
   # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/test/entrypoint.sh#L47
   case "${target}" in
@@ -723,7 +723,7 @@ install_valgrind() {
   retry docker create --name valgrind "ghcr.io/taiki-e/valgrind:${valgrind_version}-${valgrind_arch}-dist"
   docker cp -- valgrind:/valgrind "${tmp}"/valgrind
   docker rm -f -- valgrind >/dev/null
-  sudo cp -r -- "${tmp}"/valgrind/. /usr/
+  sudo cp -R -- "${tmp}"/valgrind/. /usr/
   printf '::endgroup::\n'
 }
 install_docker() {
