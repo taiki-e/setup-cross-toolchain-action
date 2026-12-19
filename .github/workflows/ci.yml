@@ -444,7 +444,7 @@ jobs:
         with:
           tool: rust@nightly
           fallback: none
-      - run: apt-get -qq -o Dpkg::Use-Pty=0 purge -y curl
+      - run: apt-get -qq -o Dpkg::Use-Pty=0 purge -y --auto-remove curl
         if: startsWith(matrix.container, 'ubuntu') || startsWith(matrix.container, 'debian')
       - uses: $/
         with:
