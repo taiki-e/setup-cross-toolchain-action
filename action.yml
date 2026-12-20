@@ -27,7 +27,7 @@ inputs:
 runs:
   using: composite
   steps:
-    - run: bash --noprofile --norc "${GITHUB_ACTION_PATH:?}/main.sh"
+    - run: bash --noprofile --norc "${GITHUB_ACTION_PATH:?}/src/main.sh"
       shell: bash
       env:
         INPUT_TARGET: ${{ inputs.target }}
