@@ -384,20 +384,8 @@ install_qemu() {
   local qemu_hash=''
   case "${qemu_version}" in
     # https://github.com/taiki-e/qemu/releases
-    11.2)
-      qemu_full_version=11.2.0-patched.1
-      case "${host_arch}" in
-        aarch64) qemu_hash='9c92d0d81e1ab1f9d2855d5767f492bc3180a5bb40ef33a23ed28925aaa80626' ;;
-        x86_64) qemu_hash='6d665d18b966af494ab46a01ca644d032e936451985e54119cf343288c309188' ;;
-      esac
-      ;;
-    11.1)
-      qemu_full_version=11.1.4-patched.0
-      case "${host_arch}" in
-        aarch64) qemu_hash='ec65e7dee20385f3a466134726bc7a411fbc80cc15976f62e10bcfb09eaa9dce' ;;
-        x86_64) qemu_hash='b01d4ea91255e399ef30ab6410645cf25a06d3055f9786541c16702469109e26' ;;
-      esac
-      ;;
+    11.2) qemu_full_version=11.2.0-patched.1 ;;
+    11.1) qemu_full_version=11.1.4-patched.0 ;;
     # https://github.com/taiki-e/dockerfiles/pkgs/container/qemu-user/versions?filters%5Bversion_type%5D=tagged
     11.0) qemu_hash='d87d30c9b45199cc23eaa2250eff0e367a17eec30810452fb88393855d283a1e' ;;
     10.2) qemu_hash='89dd407559782f8b6f3f215947ab85602ecce13fb307e973750f1c62056b571d' ;;
@@ -406,14 +394,11 @@ install_qemu() {
     9.2) qemu_hash='e176fafe81302a925c93426737002df75e1f2f3304d511b75ccde5b54aeb65f2' ;;
     9.1) qemu_hash='9193b953d61d79a9845ccfaba5c277e97f06be938f579b3808aacb98d24ad718' ;;
     9.0)
-      qemu_hash='60a817dfcbede362e791b125ff03e2ca404af7fc9ea28340ca6a3a0c86bfa529'
       case "${qemu_arch}" in
         # Use 9.0.2+ds-1 instead of 9.0.2+ds-2 for armeb. 9.0.2+ds-2 is broken for them.
         armeb) qemu_hash=5f5b065ca1db760f33def2602f4f8468f91fd9b11c48393c5d6cd0553800df82 ;;
-        cskyv2)
-          qemu_full_version=9.0.0-xuantie-patched.1
-          qemu_hash='1a363cc98e492dd8d615040271a75aac54f91b7f2fda3d22107764f2ac80fe5c'
-          ;;
+        cskyv2) qemu_full_version=9.0.0-xuantie-patched.1 ;;
+        *) qemu_hash='60a817dfcbede362e791b125ff03e2ca404af7fc9ea28340ca6a3a0c86bfa529' ;;
       esac
       ;;
     8.2) qemu_hash='fe33e36ded2b4feff11b393398a2f7b2b010d8689447d8da298da7a9fe41bf96' ;;
@@ -438,12 +423,14 @@ install_qemu() {
       apt_packages+=(ca-certificates curl tar zstd)
       install_apt_packages
     fi
-    retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-user.tar.zst" \
+    pushd -- "${tmp}" >/dev/null
+    retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o qemu-user.tar.zst \
       "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-user-${host_arch}-linux.tar.zst"
-    sha256sum -c - >/dev/null <<<"${qemu_hash:?} *${tmp}/qemu-user.tar.zst"
+    sha256sum -c "${GITHUB_ACTION_PATH}/hashes/qemu-user/${qemu_full_version}-${host_arch}.sha256" >/dev/null
     # tar xf on ubuntu 18.04 doesn't recognize tar.zstd.
-    zstd -dc "${tmp}/qemu-user.tar.zst" | tar xf - -C "${tmp}"
-    sudo mv -- "${tmp}/qemu-user/bin/qemu-${qemu_arch}" "${qemu_bin_dir}"/
+    zstd -dc qemu-user.tar.zst | tar xf - "qemu-user/bin/qemu-${qemu_arch}"
+    sudo mv -- "qemu-user/bin/qemu-${qemu_arch}" "${qemu_bin_dir}"/
+    popd >/dev/null
   else
     # TODO: move old versions to https://github.com/taiki-e/qemu?
     install_docker
@@ -468,11 +455,12 @@ install_qemu_system_x32() {
   mkdir -p -- "${image_dir}/bin"
   local root="${tmp}/root"
   local qemu_full_version=11.2.0-patched.1
-  local qemu_hash=ce97c7d9e7dc693ed8ab2427c113e8998ba7dc143ed19b89e66b9a378a5574d4
-  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/qemu-system.tar.zst" \
+  pushd -- "${tmp}" >/dev/null
+  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o qemu-system.tar.zst \
     "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-x86_64-linux.tar.zst"
-  sha256sum -c - >/dev/null <<<"${qemu_hash} *${tmp}/qemu-system.tar.zst"
-  zstd -dc "${tmp}/qemu-system.tar.zst" | tar xf - -C "${image_dir}" qemu/bin/qemu-system-x86_64 qemu/share/qemu
+  sha256sum -c "${GITHUB_ACTION_PATH}/hashes/qemu-system/${qemu_full_version}-x86_64.sha256" >/dev/null
+  zstd -dc qemu-system.tar.zst | tar xf - -C "${image_dir}" qemu/bin/qemu-system-x86_64 qemu/share/qemu
+  popd >/dev/null
   x "${image_dir}/qemu/bin/qemu-system-x86_64" --version
 
   retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${image_dir}/linux" \
