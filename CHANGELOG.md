@@ -302,7 +302,7 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
   - uses: taiki-e/setup-cross-toolchain-action@v1
     with:
       target: aarch64-unknown-linux-gnu
-      runner: qemu@8.1
+      runner: qemu-user@8.1
   ```
 
 - Support specifying the Wine version by using `wine` input option. Previously only `@` syntax in `runner` input option was supported.
