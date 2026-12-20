@@ -71,16 +71,17 @@ if [[ -n "${package}" ]]; then
   done < <(normalize_comma_or_space_separated "${package}")
 fi
 
-host=$(rustc -vV | grep -E '^host:' | cut -d' ' -f2)
+rustc_verbose_version=$(rustc -vV)
+host=$(grep -E '^host:' <<<"${rustc_verbose_version}" | cut -d' ' -f2)
 if [[ "${target}" == "host-tuple" ]]; then
   target="${host}"
 fi
-rustc_version=$(rustc -vV | grep -E '^release:' | cut -d' ' -f2)
+rustc_version=$(grep -E '^release:' <<<"${rustc_verbose_version}" | cut -d' ' -f2)
 rustc_minor_version="${rustc_version#*.}"
 rustc_minor_version="${rustc_minor_version%%.*}"
-printf 'target: %s\n' "${target}"
-printf 'host: %s\n' "${host}"
 printf 'rustc version: %s\n' "${rustc_version}"
+printf 'host: %s\n' "${host}"
+printf 'target: %s\n' "${target}"
 
 api_level=''
 sys_version=''
