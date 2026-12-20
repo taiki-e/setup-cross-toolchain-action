@@ -199,8 +199,8 @@ jobs:
 | `mips64-unknown-linux-gnuabi64` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
 | `mips64el-unknown-linux-gnuabi64` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
 | `mipsel-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 [6] |
-| `mipsisa32r6-unknown-linux-gnu` | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
-| `mipsisa32r6el-unknown-linux-gnu` | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
+| `mipsisa32r6-unknown-linux-gnu` | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 [8] |
+| `mipsisa32r6el-unknown-linux-gnu` | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 [8] |
 | `mipsisa64r6-unknown-linux-gnuabi64` | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
 | `mipsisa64r6el-unknown-linux-gnuabi64` | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
 | `powerpc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
@@ -223,6 +223,7 @@ jobs:
 [5] GCC 11, glibc 2.33<br>
 [6] [Since nightly-2023-07-05](https://github.com/rust-lang/compiler-team/issues/648), mips{,el}-unknown-linux-gnu requires release mode for building std.<br>
 [7] Not fully supported with containers.<br>
+[8] `CARGO_PROFILE_DEV_OPT_LEVEL=1` or other non-zero opt-level is needed to work around LLVM 22-23 bug.
 
 <!-- omit in toc -->
 #### <a name="qemu-user-runner"></a>qemu-user runner

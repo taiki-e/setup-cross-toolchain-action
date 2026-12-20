@@ -94,11 +94,10 @@ jobs:
           - { target: mips64el-unknown-linux-gnuabi64, os: ubuntu-24.04 } # tier3
           - { target: mipsel-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
           - { target: mipsel-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          # TODO(mips): compiler SIGILL with LLVM 22
-          # - { target: mipsisa32r6-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
-          # - { target: mipsisa32r6-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          # - { target: mipsisa32r6el-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
-          # - { target: mipsisa32r6el-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
+          - { target: mipsisa32r6-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          - { target: mipsisa32r6-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
+          - { target: mipsisa32r6el-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          - { target: mipsisa32r6el-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
           - { target: mipsisa64r6-unknown-linux-gnuabi64, os: ubuntu-22.04 } # tier3
           - { target: mipsisa64r6-unknown-linux-gnuabi64, os: ubuntu-24.04 } # tier3
           - { target: mipsisa64r6el-unknown-linux-gnuabi64, os: ubuntu-22.04 } # tier3
@@ -161,7 +160,7 @@ jobs:
           # - { target: powerpc64-unknown-linux-musl } # tier3
           - { target: powerpc64le-unknown-linux-musl }
           # - { target: riscv32gc-unknown-linux-musl } # tier3
-          # - { target: riscv64gc-unknown-linux-musl } # TODO: SIGSEGV due to a bug fixed in https://sourceware.org/pipermail/binutils-cvs/2023-May/062001.html
+          - { target: riscv64gc-unknown-linux-musl }
           # - { target: s390x-unknown-linux-musl } # tier3
           # - { target: thumbv7neon-unknown-linux-musleabihf } # tier3
           # - { target: wasm32-wali-linux-musl } # tier3
@@ -170,12 +169,11 @@ jobs:
 
           # Linux (uClibc)
           # rustc --print target-list | grep -F -e '-linux-uclibc'
-          # TODO: https://github.com/rust-lang/rust/issues/118190
-          # - { target: armv5te-unknown-linux-uclibceabi } # tier3
-          # - { target: armv7-unknown-linux-uclibceabi } # tier3
-          # - { target: armv7-unknown-linux-uclibceabihf } # tier3
-          # - { target: mips-unknown-linux-uclibc } # tier3
-          # - { target: mipsel-unknown-linux-uclibc } # tier3
+          - { target: armv5te-unknown-linux-uclibceabi } # tier3
+          - { target: armv7-unknown-linux-uclibceabi } # tier3
+          - { target: armv7-unknown-linux-uclibceabihf } # tier3
+          - { target: mips-unknown-linux-uclibc } # tier3
+          - { target: mipsel-unknown-linux-uclibc } # tier3
 
           # Android
           # rustup target list | grep -F -e '-android'
@@ -229,8 +227,8 @@ jobs:
           # rustup target list | grep -F -e '-wasi'
           # rustc --print target-list | grep -F -e '-wasi'
           - { target: wasm32-wasip1 }
-          # - { target: wasm32-wasip1-threads } # TODO: memory allocation of 1664 bytes failed
-          # - { target: wasm32-wasip2 } # TODO: component imports instance `wasi:cli/exit@0.2.12`, but a matching implementation was not found in the linker
+          - { target: wasm32-wasip1-threads }
+          - { target: wasm32-wasip2 }
 
           # macOS
           # rustup target list | grep -F -e '-darwin'

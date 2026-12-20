@@ -35,6 +35,10 @@ uname -m
 case "${target}" in
   *-freebsd*) freebsd-version ;;
 esac
+case "${target}" in
+  # LLVM 23's MipsAsmPrinter traps on f64 to i64 casts at opt-level 0.
+  mipsisa32r6*) export CARGO_PROFILE_DEV_OPT_LEVEL=1 ;;
+esac
 
 skip_run() {
   case "${target}" in
