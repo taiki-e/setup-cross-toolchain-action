@@ -9,6 +9,14 @@ x() {
     "$@"
   )
 }
+g() {
+  IFS=' '
+  local cmd="$*"
+  IFS=$'\n\t'
+  printf '::group::%s\n' "${cmd#retry }"
+  "$@"
+  printf '::endgroup::\n'
+}
 retry() {
   for i in {1..10}; do
     if "$@"; then
@@ -59,6 +67,9 @@ default_wine_version='10.0.0.0'
 
 if [[ $# -gt 0 ]]; then
   bail "invalid argument '$1'"
+fi
+if ! type -P rustup >/dev/null || ! type -P cargo >/dev/null || ! type -P rustc >/dev/null; then
+  bail 'setup-cross-toolchain-action requires rustup, cargo, and rustc'
 fi
 
 target="${INPUT_TARGET:?}"
@@ -146,7 +157,6 @@ fi
 target_lower="${target//-/_}"
 target_lower="${target_lower//./_}"
 target_upper=$(tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
-rustup_target_list=$(rustup target list | cut -d' ' -f1)
 runner_tmp=$(mktemp -d "${RUNNER_TEMP:?}/setup-cross-toolchain-action.XXXXXXXXXX")
 tmp="${runner_tmp}/tmp"
 cleanup() {
@@ -1486,9 +1496,9 @@ case "${host}" in
   *) bail "unsupported host '${host}'" ;;
 esac
 
-if grep -Fxq -- "${target}" <<<"${rustup_target_list}"; then
+if grep -Fxq -- "${target}" < <(rustup target list | cut -d' ' -f1); then
   if [[ "${target}" != "${host}" ]]; then
-    retry rustup target add "${target}"
+    g retry rustup target add "${target}"
   fi
   # Note: -Z doctest-xcompile stabilized in Rust 1.89 wasn't compatible with -Z build-std.
   if [[ "${rustc_version}" =~ nightly|dev ]]; then
@@ -1498,7 +1508,7 @@ if grep -Fxq -- "${target}" <<<"${rustup_target_list}"; then
   fi
 else
   # for -Z build-std
-  retry rustup component add rust-src
+  g retry rustup component add rust-src
   printf 'BUILD_STD=-Zbuild-std\n' >>"${GITHUB_ENV}"
 fi
 printf 'CARGO_BUILD_TARGET=%s\n' "${target}" >>"${GITHUB_ENV}"
