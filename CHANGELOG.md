@@ -10,6 +10,10 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+- Update the default FreeBSD version on Rust 1.97+ to 14 to align [upstream change](https://github.com/rust-lang/rust/pull/156607).
+
+- Update the default NetBSD version on Rust 1.99+ to 10 to align [upstream change](https://github.com/rust-lang/rust/pull/158734).
+
 ## [1.46.1] - 2026-12-17
 
 - Fix compatibility issue with `cargo careful` on C-SKY Linux targets.

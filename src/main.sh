@@ -82,6 +82,7 @@ rustc_minor_version="${rustc_minor_version%%.*}"
 printf 'rustc version: %s\n' "${rustc_version}"
 printf 'host: %s\n' "${host}"
 printf 'target: %s\n' "${target}"
+grep -Exq '[0-9]+' <<<"${rustc_minor_version}" || bail "invalid rust version format from rustc -vV"
 
 api_level=''
 sys_version=''
@@ -100,27 +101,34 @@ else
   # NB: Sync with readme.
   case "${target}" in
     *-android*)
-      api_level=21
-      # https://github.com/rust-lang/rust/pull/120593 increased min api level of 32-bit targets to 21.
-      if [[ "${rustc_minor_version}" -lt 82 ]]; then
+      if [[ "${rustc_minor_version}" -ge 82 ]]; then
+        # Rust 1.82 increased min api level of 32-bit targets to 21: https://github.com/rust-lang/rust/pull/120593
+        api_level=21
+      else
         api_level=''
       fi
       ;;
     *-freebsd*)
       # FreeBSD have binary compatibility with previous releases.
       # Therefore, the default is the minimum supported version.
-      # https://github.com/taiki-e/rust-cross-toolchain/blob/HEAD/tools/build-docker.sh
-      case "${target}" in
-        powerpc* | riscv64*) sys_version=13 ;;
-        *) sys_version=12 ;;
-      esac
+      if [[ "${rustc_minor_version}" -ge 97 ]]; then
+        # Rust 1.97 increased version used for prebuilt artifacts to 14: https://github.com/rust-lang/rust/pull/156607
+        sys_version=14
+      else
+        case "${target}" in
+          powerpc* | riscv64*) sys_version=13 ;;
+          *) sys_version=12 ;;
+        esac
+      fi
       ;;
     *-netbsd*)
       # NetBSD have binary compatibility with previous releases.
       # Therefore, the default is the minimum supported version.
-      # https://github.com/taiki-e/rust-cross-toolchain/blob/HEAD/tools/build-docker.sh
-      # https://github.com/rust-lang/rust/pull/103709 increased version used for prebuilt artifacts to 9.0.
-      if [[ "${rustc_minor_version}" -ge 67 ]]; then
+      if [[ "${rustc_minor_version}" -ge 99 ]]; then
+        # Rust 1.99 increased version used for prebuilt artifacts to 10: https://github.com/rust-lang/rust/pull/158734
+        sys_version=10
+      elif [[ "${rustc_minor_version}" -ge 67 ]]; then
+        # Rust 1.67 increased version used for prebuilt artifacts to 9: https://github.com/rust-lang/rust/pull/103709
         case "${target}" in
           aarch64_be-*) sys_version=10 ;;
           *) sys_version=9 ;;
@@ -191,22 +199,28 @@ install_llvm() {
   fi
   install_apt_packages
   codename=$(grep -E '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2)
-  case "${codename}" in
-    bionic) llvm_version=13 ;;   # ubuntu 18.04
-    noble) llvm_version=18 ;;    # ubuntu 24.04
-    trixie) llvm_version=19 ;;   # debian 13
-    resolute) llvm_version=21 ;; # ubuntu 26.04
-    # TODO: update to 21
-    *) llvm_version=15 ;;
+  # FreeBSD 14.5's libc++ requires Clang 19 or newer.
+  case "${codename}:${sys_version}" in
+    resolute:*) llvm_version=21 ;;   # ubuntu 26.04
+    trixie:*) llvm_version=19 ;;     # debian 13
+    bionic:1[23]) llvm_version=13 ;; # ubuntu 18.04
+    noble:1[23]) llvm_version=18 ;;  # ubuntu 24.04
+    *:1[23]) llvm_version=15 ;;
+    *) llvm_version=19 ;;
   esac
   case "${codename}" in
     noble | trixie | resolute) ;;
     *)
+      local suite="llvm-toolchain-${codename}-${llvm_version}"
+      # On Ubuntu 18.04 arm64, only the snapshot archive has LLVM 19.
+      if [[ "${suite}" == llvm-toolchain-bionic-19 && "${host}" == aarch64-* ]]; then
+        suite=llvm-toolchain-bionic
+      fi
       sudo mkdir -pm755 -- /etc/apt/keyrings
       retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 https://apt.llvm.org/llvm-snapshot.gpg.key \
         | sudo gpg --dearmor -o /etc/apt/keyrings/llvm-snapshot.gpg
-      sudo tee -- "/etc/apt/sources.list.d/llvm-toolchain-${codename}-${llvm_version}.list" >/dev/null \
-        <<<"deb [signed-by=/etc/apt/keyrings/llvm-snapshot.gpg] https://apt.llvm.org/${codename}/ llvm-toolchain-${codename}-${llvm_version} main"
+      sudo tee -- "/etc/apt/sources.list.d/${suite}.list" >/dev/null \
+        <<<"deb [signed-by=/etc/apt/keyrings/llvm-snapshot.gpg] https://apt.llvm.org/${codename}/ ${suite} main"
       ;;
   esac
   apt_packages+=(

@@ -327,92 +327,105 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 
 ### Android
 
-| Clang | C++ | test |
-| ----- | --- | ---- |
-| 14 | ✓ (libc++) | ✓ |
+| Clang | C++ | test | host |
+| ----- | --- | ---- | ---- |
+| 14 | ✓ (libc++) | ✓ | x86_64 Linux |
 
 **Note:** By making use of these targets you accept the [Android SDK License](https://developer.android.com/studio/terms)
 
 **Supported targets:**
 
-| target | api level | host | runner | note |
-| ------ | --------- | ---- | ------ | ---- |
-| `aarch64-linux-android` | 21 (default), 22-24, 26-33 [1] | x86_64 Linux | qemu-user | |
-| `arm-linux-androideabi` | 21 / 19 [2] (default), 21-24, 26-33 [1] | x86_64 Linux | qemu-user | |
-| `armv7-linux-androideabi` | 21 / 19 [2] (default), 21-24, 26-33 [1] | x86_64 Linux | qemu-user | |
-| `i686-linux-android` | 21 / 19 [2] (default), 21-24, 26-33 [1] | x86_64 Linux | native (default), qemu-user | |
-| `thumbv7neon-linux-androideabi` | 21 / 19 [2] (default), 21-24, 26-33 [1] | x86_64 Linux | qemu-user | |
-| `x86_64-linux-android` | 21 (default), 22-24, 26-33 [1] | x86_64 Linux | native (default), qemu-user | |
-
-[1] This action currently uses the API level 24 system image, so `cargo test` and `cargo run` may not work on API level 26+.<br>
-[2] [21 on Rust 1.82+](https://github.com/rust-lang/rust/pull/120593), otherwise 19.<br>
+| target | runner | note |
+| ------ | ------ | ---- |
+| `aarch64-linux-android` | [qemu-user](#qemu-user-runner) | API level 21+ |
+| `arm-linux-androideabi` | [qemu-user](#qemu-user-runner) | |
+| `armv7-linux-androideabi` | [qemu-user](#qemu-user-runner) | |
+| `i686-linux-android` | native (default), [qemu-user](#qemu-user-runner) | |
+| `thumbv7neon-linux-androideabi` | [qemu-user](#qemu-user-runner) | |
+| `x86_64-linux-android` | native (default), [qemu-user](#qemu-user-runner) | API level 21+ |
 
 (Other android targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#linux-musl) may also work, although this action's CI has not tested them.)
 
-You can select/pin the API level version by using `@` syntax in `target` option. For example:
+**Supported API levels:**
+
+- 26-33 \[1]
+- 22-24
+- 21 (default on Rust [1.82+](https://github.com/rust-lang/rust/pull/120593))
+- 19 (default on Rust pre-1.82)
+
+\[1]: This action currently uses the API level 24 system image for runner, so `cargo test` and `cargo run` may not work on API level 26+.<br>
+
+You can select/pin the API level by using `@` syntax in `target` option. For example:
 
 ```yaml
 - uses: taiki-e/setup-cross-toolchain-action@v1
   with:
-    target: arm-linux-androideabi@21
+    target: aarch64-linux-android@24
 ```
-
-For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu targets](#qemu-user-runner).
 
 ### FreeBSD
 
-| C++ | test |
-| --- | ---- |
-| ✓ (libc++) | |
+| FreeBSD | Clang | C++ | test | host |
+| ------- | ----- | --- | ---- | ---- |
+| 14, 15 | 19 (21 on Ubuntu 26.04) | ✓ (libc++) | | Ubuntu, Debian |
+| 12, 13 | \[1] | ✓ (libc++) | | Ubuntu, Debian |
+
+\[1]: Clang 21 on Ubuntu 26.04, Clang 19 on Debian 13, Clang 18 on Ubuntu 24.04, Clang 13 on Ubuntu 18.04, otherwise Clang 15.<br>
 
 **Supported targets:**
 
-| target | version | host | note |
-| ------ | ------- | ---- | ---- |
-| `aarch64-unknown-freebsd` | 12.4 (default), 13.5, 14.3 | Ubuntu, Debian [1] | |
-| `i686-unknown-freebsd` | 12.4 (default), 13.5, 14.3 | Ubuntu, Debian [1] | |
-| `x86_64-unknown-freebsd` | 12.4 (default), 13.5, 14.3 | Ubuntu, Debian [1] | |
-
-[1] Clang 13 for Ubuntu 18.04, otherwise Clang 15.<br>
+| target | note |
+| ------ | ---- |
+| `aarch64-unknown-freebsd` | |
+| `i686-unknown-freebsd` | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
+| `x86_64-unknown-freebsd` | |
 
 (Other FreeBSD targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#freebsd) may also work, although this action's CI has not tested them.)
 
-You can select/pin the OS version by using `@` syntax in `target` option. For example:
+**Supported FreeBSD versions:**
+
+- 15
+- 14 (default on Rust [1.97+](https://github.com/rust-lang/rust/pull/156607))
+- 13 (*EoL on [2026-04-30](https://www.freebsd.org/security/unsupported/)*)
+- 12 (default on Rust pre-1.97, *EoL on [2023-12-31](https://www.freebsd.org/security/unsupported/)*)
+
+You can select/pin the version by using `@` syntax in `target` option. For example:
 
 ```yaml
 - uses: taiki-e/setup-cross-toolchain-action@v1
   with:
-    target: x86_64-unknown-freebsd@14
+    target: x86_64-unknown-freebsd@15
 ```
-
-Only specifying a major version is supported.
 
 ### NetBSD
 
-| GCC | C++ | test |
-| --- | --- | ---- |
-| 7.5.0 | ✓ (libstdc++) | |
+| GCC | C++ | test | host |
+| --- | --- | ---- | ---- |
+| 7.5.0 | ✓ (libstdc++) | | x86_64 Linux |
 
 **Supported targets:**
 
-| target | version | host | note |
-| ------ | ------- | ---- | ---- |
-| `aarch64-unknown-netbsd` | 9.4 (default), 10.1 | x86_64 Linux | tier3 |
-| `x86_64-unknown-netbsd` | 9.4 (default [1]), 8.2, 10.1 | x86_64 Linux | |
-
-[1] [9 on Rust 1.67+](https://github.com/rust-lang/rust/pull/103709), otherwise 8.<br>
+| target | note |
+| ------ | ---- |
+| `aarch64-unknown-netbsd` | tier3, NetBSD 9+ |
+| `x86_64-unknown-netbsd` | |
 
 (Other NetBSD targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#netbsd) may also work, although this action's CI has not tested them.)
 
-You can select/pin the OS version by using `@` syntax in `target` option. For example:
+**Supported NetBSD versions:**
+
+- 11
+- 10 (default on Rust [1.99+](https://github.com/rust-lang/rust/pull/158734))
+- 9 (default on Rust [1.67](https://github.com/rust-lang/rust/pull/103709)-1.98, EoL on [2026-08-31](https://www.netbsd.org/releases/formal.html#history))
+- 8 (default on Rust pre-1.67, *EoL on [2024-05-04](https://www.netbsd.org/releases/formal.html#history)*)
+
+You can select/pin the version by using `@` syntax in `target` option. For example:
 
 ```yaml
 - uses: taiki-e/setup-cross-toolchain-action@v1
   with:
-    target: x86_64-unknown-netbsd@10
+    target: x86_64-unknown-netbsd@11
 ```
-
-Only specifying a major version is supported.
 
 ### illumos
 
