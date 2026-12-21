@@ -180,10 +180,12 @@ install_apt_packages() {
           case "${dpkg_add_architecture}" in
             amd64 | i386) ;;
             *)
-              # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
-              sudo tee -a -- /etc/apt/apt-mirrors.txt <<EOF
+              if grep -Fxq 'ID=ubuntu' /etc/os-release; then
+                # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
+                sudo tee -a -- /etc/apt/apt-mirrors.txt <<EOF
 http://ports.ubuntu.com/ubuntu-ports/	priority:10
 EOF
+              fi
               ;;
           esac
           ;;
