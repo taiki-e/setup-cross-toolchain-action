@@ -1002,7 +1002,7 @@ EOF
           *-gnullvm*) install_rust_cross_toolchain ;;
           *)
             apt_target="${arch}-w64-mingw32"
-            apt_packages+=("g++-mingw-w64-${arch/_/-}")
+            apt_packages+=("g++-mingw-w64-${arch/_/-}-posix")
             sysroot_dir="/usr/${apt_target}"
             set_gcc "${apt_target}-" '-posix'
             set_gnu_binutils "${apt_target}-"
