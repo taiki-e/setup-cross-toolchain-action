@@ -107,54 +107,9 @@ if [[ "${target}" == *"@"* ]]; then
       sys_version="${target#*@}"
       [[ "${sys_version}" =~ ^[0-9]+$ ]] || bail "invalid BSD version '${sys_version}'"
       ;;
-    *) bail "versioned target triple is currently only supported on BSDs and Android" ;;
+    *) bail "versioned target triple ('${target}') is currently only supported on BSDs and Android" ;;
   esac
   target="${target%@*}"
-else
-  # NB: Sync with readme.
-  case "${target}" in
-    riscv64*-android*) api_level=35 ;;
-    *-android*)
-      if [[ "${rustc_minor_version}" -ge 82 ]]; then
-        # Rust 1.82 increased min api level of 32-bit targets to 21: https://github.com/rust-lang/rust/pull/120593
-        api_level=21
-      fi
-      ;;
-    *-freebsd*)
-      # FreeBSD have binary compatibility with previous releases.
-      # Therefore, the default is the minimum supported version.
-      if [[ "${rustc_minor_version}" -ge 97 ]]; then
-        # Rust 1.97 increased version used for prebuilt artifacts to 14: https://github.com/rust-lang/rust/pull/156607
-        sys_version=14
-      else
-        case "${target}" in
-          powerpc* | riscv64*) sys_version=13 ;;
-          *) sys_version=12 ;;
-        esac
-      fi
-      ;;
-    riscv64*-netbsd*) sys_version=11 ;;
-    *-netbsd*)
-      # NetBSD have binary compatibility with previous releases.
-      # Therefore, the default is the minimum supported version.
-      if [[ "${rustc_minor_version}" -ge 99 ]]; then
-        # Rust 1.99 increased version used for prebuilt artifacts to 10: https://github.com/rust-lang/rust/pull/158734
-        sys_version=10
-      elif [[ "${rustc_minor_version}" -ge 67 ]]; then
-        # Rust 1.67 increased version used for prebuilt artifacts to 9: https://github.com/rust-lang/rust/pull/103709
-        case "${target}" in
-          aarch64_be-*) sys_version=10 ;;
-          *) sys_version=9 ;;
-        esac
-      else
-        case "${target}" in
-          aarch64_be-*) sys_version=10 ;;
-          aarch64-*) sys_version=9 ;;
-          *) sys_version=8 ;;
-        esac
-      fi
-      ;;
-  esac
 fi
 target_lower="${target//-/_}"
 target_lower="${target_lower//./_}"
@@ -901,11 +856,13 @@ EOF
         esac
         ;;
       *-linux-musl*)
-        sys_version=1.2
-        # https://github.com/rust-lang/rust/pull/107129
-        if [[ "${rustc_minor_version}" -lt 71 ]]; then
+        # NB: Sync musl version with readme.
+        if [[ "${rustc_minor_version}" -ge 71 ]]; then
+          # Rust 1.71 increased version used for prebuilt artifacts to 1.2: https://github.com/rust-lang/rust/pull/107129
+          sys_version=1.2
+        else
           case "${target}" in
-            hexagon-*) ;;
+            hexagon-*) sys_version=1.2 ;;
             *) sys_version=1.1 ;;
           esac
         fi
@@ -915,8 +872,18 @@ EOF
         install_rust_cross_toolchain
         ;;
       *-android*)
-        # https://dl.google.com/android/repository/sys-img/android/sys-img.xml
+        # TODO: warn unsupported API levels.
+        if [[ -z "${api_level}" ]]; then
+          # NB: Sync default API level with readme.
+          if [[ "${target}" == riscv64* ]]; then
+            api_level=35
+          elif [[ "${rustc_minor_version}" -ge 82 ]]; then
+            # Rust 1.82 increased min API level of 32-bit targets to 21: https://github.com/rust-lang/rust/pull/120593
+            api_level=21
+          fi
+        fi
         install_rust_cross_toolchain
+        # https://dl.google.com/android/repository/sys-img/android/sys-img.xml
         case "${runner}" in
           none) ;;
           *)
@@ -987,10 +954,52 @@ EOF
         esac
         ;;
       *-freebsd*)
+        # TODO: warn unsupported versions.
+        if [[ -z "${sys_version}" ]]; then
+          # FreeBSD have binary compatibility with previous releases.
+          # Therefore, the default is the minimum supported version.
+          # NB: Sync default version with readme.
+          if [[ "${rustc_minor_version}" -ge 97 ]]; then
+            # Rust 1.97 increased version used for prebuilt artifacts to 14: https://github.com/rust-lang/rust/pull/156607
+            sys_version=14
+          else
+            case "${target}" in
+              powerpc* | riscv64*) sys_version=13 ;;
+              *) sys_version=12 ;;
+            esac
+          fi
+        fi
         install_rust_cross_toolchain
         install_llvm
         ;;
-      *-netbsd* | *-illumos*)
+      *-netbsd*)
+        # TODO: warn unsupported versions.
+        if [[ -z "${sys_version}" ]]; then
+          # NetBSD have binary compatibility with previous releases.
+          # Therefore, the default is the minimum supported version.
+          # NB: Sync default version with readme.
+          if [[ "${target}" == riscv64* ]]; then
+            sys_version=11
+          elif [[ "${rustc_minor_version}" -ge 99 ]]; then
+            # Rust 1.99 increased version used for prebuilt artifacts to 10: https://github.com/rust-lang/rust/pull/158734
+            sys_version=10
+          elif [[ "${rustc_minor_version}" -ge 67 ]]; then
+            # Rust 1.67 increased version used for prebuilt artifacts to 9: https://github.com/rust-lang/rust/pull/103709
+            case "${target}" in
+              aarch64_be-*) sys_version=10 ;;
+              *) sys_version=9 ;;
+            esac
+          else
+            case "${target}" in
+              aarch64_be-*) sys_version=10 ;;
+              aarch64-*) sys_version=9 ;;
+              *) sys_version=8 ;;
+            esac
+          fi
+        fi
+        install_rust_cross_toolchain
+        ;;
+      *-illumos*)
         install_rust_cross_toolchain
         ;;
       *-wasi*)
