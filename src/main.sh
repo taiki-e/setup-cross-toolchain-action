@@ -1127,8 +1127,14 @@ EOF
     esac
   fi
   if [[ -n "${sysroot_dir:-}" ]]; then
-    # bindgen splits this value using shell quoting rules.
-    printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=--sysroot=%q\n' "${target_lower}" "${sysroot_dir}" >>"${GITHUB_ENV}"
+    # bindgen's argument parser does not support $'...' used by printf %q.
+    local bindgen_sysroot="${sysroot_dir}"
+    if [[ "${sysroot_dir}" == *[!a-zA-Z0-9_./-]* ]]; then
+      local escaped_quote="'\\''"
+      # Older Bash versions keep nested double quotes in the replacement.
+      bindgen_sysroot="'${sysroot_dir//\'/${escaped_quote}}'"
+    fi
+    printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=--sysroot=%s\n' "${target_lower}" "${bindgen_sysroot}" >>"${GITHUB_ENV}"
   fi
 
   if [[ -n "${use_qemu_system}" ]]; then
