@@ -175,55 +175,54 @@ jobs:
 
 | C++ | test |
 | --- | ---- |
-| ✓ (libstdc++) [1] | ✓ |
+| ✓ (libstdc++) \[1] | ✓ |
 
-[1] Except for loongarch64-unknown-linux-gnu
+\[1]: Except for loongarch64-unknown-linux-gnu
 
 **Supported targets:**
 
 | target | host | runner | note |
 | ------ | ---- | ------ | ---- |
-| `aarch64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
-| `aarch64_be-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [2] | qemu-user | tier3 |
-| `arm-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user, native (aarch64 Debian host only) | |
-| `armeb-unknown-linux-gnueabi` | Ubuntu (18.04,        22.04),        Debian (10, 11, 12, 13) [3] | qemu-user | tier3 |
-| `armv5te-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user, native (aarch64 Debian host only) | |
-| `armv7-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user, native (aarch64 Debian host only) | |
-| `armv7-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
+| `aarch64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
+| `aarch64_be-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[2] | qemu-user | tier3 |
+| `arm-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user, native (aarch64 Debian host only) | |
+| `armeb-unknown-linux-gnueabi` | Ubuntu (18.04,        22.04),        Debian (10, 11, 12, 13) \[3] | qemu-user | tier3 |
+| `armv5te-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user, native (aarch64 Debian host only) | |
+| `armv7-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user, native (aarch64 Debian host only) | |
+| `armv7-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
 | `csky-unknown-linux-gnuabiv2` | x86_64 Ubuntu (22.04, 24.04) | qemu-user | tier3, experimental |
 | `csky-unknown-linux-gnuabiv2hf` | x86_64 Ubuntu (22.04, 24.04) | qemu-user | tier3, experimental |
-| `i586-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) [1] | native (x86_64 host only), qemu-user (default) | [7] |
-| `i686-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) [1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | [7] |
-| `loongarch64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [4] | qemu-user | experimental |
-| `mips-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 [6] |
-| `mips64-unknown-linux-gnuabi64` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
-| `mips64el-unknown-linux-gnuabi64` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
-| `mipsel-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 [6] |
-| `mipsisa32r6-unknown-linux-gnu` | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 [8] |
-| `mipsisa32r6el-unknown-linux-gnu` | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 [8] |
-| `mipsisa64r6-unknown-linux-gnuabi64` | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
-| `mipsisa64r6el-unknown-linux-gnuabi64` | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | tier3 |
-| `powerpc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
-| `powerpc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
-| `powerpc64le-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
-| `riscv32gc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [5] | qemu-user | |
-| `riscv64a23-unknown-linux-gnu` | ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
-| `riscv64gc-unknown-linux-gnu` | ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
-| `s390x-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
-| `sparc-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10,     12, 13) [1] | qemu-user | tier3, experimental |
-| `sparc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) [1] | qemu-user | |
-| `thumbv7neon-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | native (default, aarch64 host only), qemu-user | |
-| `x86_64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) [1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | |
-| `x86_64-unknown-linux-gnux32` | x86_64 Ubuntu (22.04, 24.04) [1] | [qemu-system](#qemu-system-runner) (default), native (requires kernel support) | experimental |
+| `i586-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) \[1] | native (x86_64 host only), qemu-user (default) | \[6], [Demotion to tier 3 is proposed](https://github.com/rust-lang/compiler-team/issues/1054) |
+| `i686-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) \[1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | \[6] |
+| `loongarch64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[4] | qemu-user | experimental |
+| `mips-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
+| `mips64-unknown-linux-gnuabi64` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
+| `mips64el-unknown-linux-gnuabi64` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
+| `mipsel-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
+| `mipsisa32r6-unknown-linux-gnu` | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 \[7] |
+| `mipsisa32r6el-unknown-linux-gnu` | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 \[7] |
+| `mipsisa64r6-unknown-linux-gnuabi64` | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
+| `mipsisa64r6el-unknown-linux-gnuabi64` | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
+| `powerpc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
+| `powerpc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
+| `powerpc64le-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
+| `riscv32gc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[5] | qemu-user | |
+| `riscv64a23-unknown-linux-gnu` | ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
+| `riscv64gc-unknown-linux-gnu` | ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
+| `s390x-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
+| `sparc-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10,     12, 13) \[1] | qemu-user | tier3, experimental |
+| `sparc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
+| `thumbv7neon-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, aarch64 host only), qemu-user | |
+| `x86_64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | |
+| `x86_64-unknown-linux-gnux32` | x86_64 Ubuntu (22.04, 24.04) \[1] | [qemu-system](#qemu-system-runner) (default), native (requires kernel support) | experimental |
 
-[1] GCC 7, glibc 2.27 for Ubuntu 18.04. [GCC 9](https://packages.ubuntu.com/en/focal/gcc), [glibc 2.31](https://packages.ubuntu.com/en/focal/libc6-dev) for Ubuntu 20.04. [GCC 11](https://packages.ubuntu.com/en/jammy/gcc), [glibc 2.35](https://packages.ubuntu.com/en/jammy/libc6-dev) for Ubuntu 22.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc), [glibc 2.39](https://packages.ubuntu.com/en/noble/libc6-dev) for Ubuntu 24.04. [GCC 8](https://packages.debian.org/en/buster/gcc), [glibc 2.28](https://packages.debian.org/en/buster/libc6-dev) for Debian 10. [GCC 10](https://packages.debian.org/en/bullseye/gcc), [glibc 2.31](https://packages.debian.org/en/bullseye/libc6-dev) for Debian 11. [GCC 12](https://packages.debian.org/en/bookworm/gcc), [glibc 2.36](https://packages.debian.org/en/bookworm/libc6-dev) for Debian 12, [GCC 14](https://packages.debian.org/en/trixie/gcc), [glibc 2.41](https://packages.debian.org/en/trixie/libc6-dev) for Debian 13.<br>
-[2] GCC 14, glibc 2.40<br>
-[3] GCC 7, glibc 2.25<br>
-[4] GCC 14, glibc 2.40<br>
-[5] GCC 11, glibc 2.33<br>
-[6] [Since nightly-2023-07-05](https://github.com/rust-lang/compiler-team/issues/648), mips{,el}-unknown-linux-gnu requires release mode for building std.<br>
-[7] Not fully supported with containers.<br>
-[8] `CARGO_PROFILE_DEV_OPT_LEVEL=1` or other non-zero opt-level is needed to work around LLVM 22-23 bug.
+\[1]: [GCC 15](https://packages.ubuntu.com/en/resolute/gcc), [glibc 2.43](https://packages.ubuntu.com/en/resolute/libc6-dev) on Ubuntu 26.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc), [glibc 2.39](https://packages.ubuntu.com/en/noble/libc6-dev) on Ubuntu 24.04. [GCC 11](https://packages.ubuntu.com/en/jammy/gcc), [glibc 2.35](https://packages.ubuntu.com/en/jammy/libc6-dev) on Ubuntu 22.04. GCC 9, glibc 2.31 on Ubuntu 20.04. GCC 7, glibc 2.27 on Ubuntu 18.04. [GCC 14](https://packages.debian.org/en/trixie/gcc), [glibc 2.41](https://packages.debian.org/en/trixie/libc6-dev) on Debian 13. [GCC 12](https://packages.debian.org/en/bookworm/gcc), [glibc 2.36](https://packages.debian.org/en/bookworm/libc6-dev) on Debian 12. [GCC 10](https://packages.debian.org/en/bullseye/gcc), [glibc 2.31](https://packages.debian.org/en/bullseye/libc6-dev) on Debian 11. [GCC 8](https://packages.debian.org/en/buster/gcc), [glibc 2.28](https://packages.debian.org/en/buster/libc6-dev) on Debian 10.<br>
+\[2]: GCC 14, glibc 2.40<br>
+\[3]: GCC 7, glibc 2.25<br>
+\[4]: GCC 14, glibc 2.40<br>
+\[5]: GCC 11, glibc 2.33<br>
+\[6]: Not fully supported with containers.<br>
+\[7]: `CARGO_PROFILE_DEV_OPT_LEVEL=1` or other non-zero opt-level is needed to work around LLVM 22-23 bug.
 
 <!-- omit in toc -->
 #### <a name="qemu-user-runner"></a>qemu-user runner
@@ -281,9 +280,9 @@ See "valgrind-cross" job in [atomic-maybe-uninit's CI config](https://github.com
 
 | libc | GCC | C++ | test |
 | ---- | --- | --- | ---- |
-| musl 1.2.3 / 1.1.24 [1] | 9 | ? (libstdc++) | ✓ |
+| musl 1.2 / 1.1 \[1] | 9 | ? (libstdc++) | ✓ |
 
-[1] [1.2 on Rust 1.71+](https://github.com/rust-lang/rust/pull/107129), otherwise 1.1. 1.1 toolchain is with a patch that fixes CVE-2020-28928.<br>
+\[1]: [1.2 on Rust 1.71+](https://github.com/rust-lang/rust/pull/107129), otherwise 1.1. 1.1 toolchain is with a patch that fixes CVE-2020-28928.<br>
 
 **Supported targets:**
 
@@ -295,7 +294,7 @@ See "valgrind-cross" job in [atomic-maybe-uninit's CI config](https://github.com
 | `armv5te-unknown-linux-musleabi` | x86_64 Linux | qemu-user | |
 | `armv7-unknown-linux-musleabi` | x86_64 Linux | qemu-user | |
 | `armv7-unknown-linux-musleabihf` | x86_64/aarch64 Linux | native (default, aarch64 host only), qemu-user | |
-| `i586-unknown-linux-musl` | x86_64 Linux | native (x86_64 host only), qemu-user (default) | |
+| `i586-unknown-linux-musl` | x86_64 Linux | native (x86_64 host only), qemu-user (default) | [Demotion to tier 3 is proposed](https://github.com/rust-lang/compiler-team/issues/1054) |
 | `i686-unknown-linux-musl` | x86_64 Linux | native (default, x86_64 host only), qemu-user | |
 | `powerpc64le-unknown-linux-musl` | x86_64 Linux | qemu-user | |
 | `riscv64gc-unknown-linux-musl` | x86_64 Linux | qemu-user | |
@@ -307,21 +306,19 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 
 ### Linux (uClibc)
 
-| libc | GCC | C++ | test |
-| ---- | --- | --- | ---- |
-| uClibc-ng 1.0.34 | 10.2.0 | ✓ (libstdc++) | ✓ |
+| libc | GCC | C++ | test | host |
+| ---- | --- | --- | ---- | ---- |
+| uClibc-ng 1.0.34 | 10 | ✓ (libstdc++) | ✓ | x86_64 Linux (glibc 2.17+) |
 
 **Supported targets:**
 
-| target | host | runner | note |
-| ------ | ---- | ------ | ---- |
-| `armv5te-unknown-linux-uclibceabi` | x86_64 Linux | qemu-user | tier3 |
-| `armv7-unknown-linux-uclibceabi` | x86_64 Linux | qemu-user | tier3 |
-| `armv7-unknown-linux-uclibceabihf` | x86_64 Linux | qemu-user | tier3 |
-| `mips-unknown-linux-uclibc` | x86_64 Linux | qemu-user | tier3 [1] |
-| `mipsel-unknown-linux-uclibc` | x86_64 Linux | qemu-user | tier3 [1] |
-
-[1] mips{,el}-unknown-linux-uclibc requires release mode for building std.<br>
+| target | runner | note |
+| ------ | ------ | ---- |
+| `armv5te-unknown-linux-uclibceabi` | qemu-user | tier3 |
+| `armv7-unknown-linux-uclibceabi` | qemu-user | tier3 |
+| `armv7-unknown-linux-uclibceabihf` | qemu-user | tier3 |
+| `mips-unknown-linux-uclibc` | qemu-user | tier3 |
+| `mipsel-unknown-linux-uclibc` | qemu-user | tier3 |
 
 For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu targets](#qemu-user-runner).
 
@@ -329,7 +326,7 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 
 | Clang | C++ | test | host |
 | ----- | --- | ---- | ---- |
-| 14 | ✓ (libc++) | ✓ | x86_64 Linux |
+| 14 | ✓ (libc++) | ✓ | x86_64 Linux (glibc 2.17+) |
 
 **Note:** By making use of these targets you accept the [Android SDK License](https://developer.android.com/studio/terms)
 
@@ -338,7 +335,7 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 | target | runner | note |
 | ------ | ------ | ---- |
 | `aarch64-linux-android` | [qemu-user](#qemu-user-runner) | API level 21+ |
-| `arm-linux-androideabi` | [qemu-user](#qemu-user-runner) | |
+| `arm-linux-androideabi` | [qemu-user](#qemu-user-runner) | [Demotion to tier 3 is proposed](https://github.com/rust-lang/compiler-team/issues/1061) |
 | `armv7-linux-androideabi` | [qemu-user](#qemu-user-runner) | |
 | `i686-linux-android` | native (default), [qemu-user](#qemu-user-runner) | |
 | `thumbv7neon-linux-androideabi` | [qemu-user](#qemu-user-runner) | |
@@ -401,7 +398,7 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | GCC | C++ | test | host |
 | --- | --- | ---- | ---- |
-| 7.5.0 | ✓ (libstdc++) | | x86_64 Linux |
+| 7.5.0 | ✓ (libstdc++) | | x86_64 Linux (glibc 2.27+) |
 
 **Supported targets:**
 
@@ -429,30 +426,30 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 ### illumos
 
-| libc | GCC | C++ | test |
-| ---- | --- | --- | ---- |
-| solaris 2.10 | 8.5.0 | ✓ (libstdc++) | |
+| libc | GCC | C++ | test | host |
+| ---- | --- | --- | ---- | ---- |
+| solaris 2.10 | 8.5.0 | ✓ (libstdc++) | | x86_64 Linux (any libc) |
 
 **Supported targets:**
 
-| target | host | note |
-| ------ | ---- | ---- |
-| `x86_64-unknown-illumos` | x86_64 Linux (any libc) | |
+| target | note |
+| ------ | ---- |
+| `x86_64-unknown-illumos` | |
 
 ### WASI
 
-| libc | Clang | C++ | test |
-| ---- | ----- | --- | ---- |
-| wasi-sdk 27 (wasi-libc 3f7eb4c) | 20 | ? (libc++) | ✓ |
+| libc | Clang | C++ | test | host |
+| ---- | ----- | --- | ---- | ---- |
+| wasi-sdk 34 (wasi-libc 2e6fb9d) | 23 | ? (libc++) | ✓ | Linux (glibc 2.28+) |
 
 **Supported targets:**
 
-| target | host | runner | note |
-| ------ | ---- | ------ | ---- |
-| `wasm32-wasip1` | Linux | wasmtime | |
-| `wasm32-wasip1-threads` | Linux | wasmtime | |
-| `wasm32-wasip2` | Linux | wasmtime | binfmt does not work due to `.wasm` file in this target is not marked as executable |
-| `wasm32-wasi` | Linux | wasmtime | [Removed in Rust 1.84](https://blog.rust-lang.org/2024/04/09/updates-to-rusts-wasi-targets) |
+| target | runner | note |
+| ------ | ------ | ---- |
+| `wasm32-wasip1` | wasmtime | |
+| `wasm32-wasip1-threads` | wasmtime | |
+| `wasm32-wasip2` | wasmtime | binfmt does not work due to `.wasm` file in this target is not marked as executable |
+| `wasm32-wasi` | wasmtime | [Removed in Rust 1.84](https://blog.rust-lang.org/2024/04/09/updates-to-rusts-wasi-targets) |
 
 ### Windows (MinGW)
 
@@ -464,9 +461,9 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | target | host | runner | note |
 | ------ | ---- | ------ | ---- |
-| `x86_64-pc-windows-gnu` | *Windows*, Ubuntu (22.04, 24.04), Debian (11, 12) [1] | native (Windows host) / wine (Linux host) | |
+| `x86_64-pc-windows-gnu` | *Windows*, Ubuntu (22.04, 24.04), Debian (11, 12) \[1] | native (Windows host) / wine (Linux host) | |
 
-[1] [GCC 10](https://packages.ubuntu.com/en/jammy/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.ubuntu.com/en/jammy/mingw-w64-x86-64-dev) for Ubuntu 22.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc-mingw-w64-base), [MinGW-w64 11](https://packages.ubuntu.com/en/noble/mingw-w64-x86-64-dev) for Ubuntu 24.04. [GCC 10](https://packages.debian.org/en/bullseye/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.debian.org/en/bullseye/mingw-w64-x86-64-dev) for Debian 11. [GCC 12](https://packages.debian.org/en/bookworm/gcc-mingw-w64-base), [MinGW-w64 10](https://packages.debian.org/en/bookworm/mingw-w64-x86-64-dev) for Debian 12.<br>
+\[1]: [GCC 13](https://packages.ubuntu.com/en/resolute/gcc-mingw-w64-base), [MinGW-w64 13](https://packages.ubuntu.com/en/resolute/mingw-w64-x86-64-dev) on Ubuntu 26.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc-mingw-w64-base), [MinGW-w64 11](https://packages.ubuntu.com/en/noble/mingw-w64-x86-64-dev) on Ubuntu 24.04. [GCC 10](https://packages.ubuntu.com/en/jammy/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.ubuntu.com/en/jammy/mingw-w64-x86-64-dev) on Ubuntu 22.04. [GCC 14](https://packages.debian.org/en/trixie/gcc-mingw-w64-base), [MinGW-w64 12](https://packages.debian.org/en/trixie/mingw-w64-x86-64-dev) on Debian 12. [GCC 12](https://packages.debian.org/en/bookworm/gcc-mingw-w64-base), [MinGW-w64 10](https://packages.debian.org/en/bookworm/mingw-w64-x86-64-dev) on Debian 12. [GCC 10](https://packages.debian.org/en/bullseye/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.debian.org/en/bullseye/mingw-w64-x86-64-dev) on Debian 11.<br>
 
 On Windows host, GitHub-provided Windows runners support cross-compile for other architectures or environments, so this action just runs `rustup target add` and/or sets some environment variables.
 
@@ -517,9 +514,9 @@ The `wine` runner for aarch64-pc-windows-gnullvm is AArch64 Wine running on qemu
 
 | C++ | test |
 | --- | ---- |
-| ✓ | ✓ [1] |
+| ✓ | ✓ \[1] |
 
-[1] For x86/x86_64 targets all runners and for aarch64 targets only arm64 runners.<br>
+\[1]: For x86/x86_64 targets all runners and for aarch64 targets only arm64 runners.<br>
 
 **Supported targets:**
 
@@ -538,9 +535,9 @@ GitHub-provided Windows runners support cross-compile for other architectures or
 
 | C++ | test |
 | --- | ---- |
-| ✓ | ✓ [1] |
+| ✓ | ✓ \[1] |
 
-[1] For x86_64-apple-darwin all runners and for aarch64-apple-darwin only arm64 runners. (x86_64h-apple-darwin is also x86_64 but build-only because the CPU of GitHub-provided macOS runners is older than Haswell. If you use a large runner or self-hosted runner, you may be able to run the test.)<br>
+\[1]: For x86_64-apple-darwin all runners and for aarch64-apple-darwin only arm64 runners. (x86_64h-apple-darwin is also x86_64 but build-only because the CPU of GitHub-provided macOS runners is older than Haswell. If you use a large runner or self-hosted runner, you may be able to run the test.)<br>
 
 **Supported targets:**
 
@@ -558,9 +555,9 @@ GitHub-provided macOS runners support cross-compile for other architectures or e
 
 | C++ | test |
 | --- | ---- |
-| ✓ | ✓ [1] |
+| ✓ | ✓ \[1] |
 
-[1] For x86_64-apple-ios-macabi only x86_64 runners and for aarch64-apple-ios-macabi only arm64 runners.<br>
+\[1]: For x86_64-apple-ios-macabi only x86_64 runners and for aarch64-apple-ios-macabi only arm64 runners.<br>
 
 **Supported targets:**
 
