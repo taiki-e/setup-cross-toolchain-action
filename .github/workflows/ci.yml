@@ -237,14 +237,14 @@ jobs:
           # - { target: arm64e-apple-darwin, os: macos-latest } # tier3
           # - { target: i686-apple-darwin, os: macos-latest } # tier3
           - { target: x86_64-apple-darwin, os: macos-latest }
-          - { target: x86_64h-apple-darwin, os: macos-latest } # tier3
+          - { target: x86_64-apple-darwin, os: macos-26-intel }
+          - { target: x86_64h-apple-darwin, os: macos-26-intel } # tier3
 
           # Mac Catalyst
           # rustup target list | grep -F -e '-macabi'
           # rustc --print target-list | grep -F -e '-macabi'
           - { target: aarch64-apple-ios-macabi, os: macos-latest }
-          # TODO: SIGILL with LLVM 20 on x86_64 host
-          # - { target: x86_64-apple-ios-macabi, os: macos-latest }
+          - { target: x86_64-apple-ios-macabi, os: macos-26-intel }
 
           # Windows (MSVC)
           # rustup target list | grep -F -e '-pc-windows-msvc'

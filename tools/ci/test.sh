@@ -42,8 +42,12 @@ esac
 
 skip_run() {
   case "${target}" in
-    # x86_64h-apple-darwin is also x86_64 but build-only due to the CPU of GitHub-provided macOS runners is older than haswell.
-    *-freebsd* | *-netbsd* | *-illumos* | x86_64h-apple-darwin) return 0 ;;
+    *-freebsd* | *-netbsd* | *-illumos*) return 0 ;;
+    x86_64h-apple-darwin)
+      case "${host}" in
+        aarch64* | arm64*) return 0 ;;
+      esac
+      ;;
     aarch64*-darwin* | arm64*-darwin* | aarch64*-windows-msvc | arm64*-windows-msvc)
       case "${host}" in
         aarch64* | arm64*) ;;
