@@ -93,7 +93,7 @@ rustc_minor_version="${rustc_minor_version%%.*}"
 printf 'rustc version: %s\n' "${rustc_version}"
 printf 'host: %s\n' "${host}"
 printf 'target: %s\n' "${target}"
-grep -Exq '[0-9]+' <<<"${rustc_minor_version}" || bail "invalid rust version format from rustc -vV"
+[[ "${rustc_minor_version}" =~ ^[0-9]+$ ]] || bail "invalid rust version format from rustc -vV"
 
 api_level=''
 sys_version=''
@@ -101,9 +101,11 @@ if [[ "${target}" == *"@"* ]]; then
   case "${target}" in
     *-android*)
       api_level="${target#*@}"
+      [[ "${api_level}" =~ ^[0-9]+$ ]] || bail "invalid Android API level '${api_level}'"
       ;;
     *-freebsd* | *-netbsd*)
       sys_version="${target#*@}"
+      [[ "${sys_version}" =~ ^[0-9]+$ ]] || bail "invalid BSD version '${sys_version}'"
       ;;
     *) bail "versioned target triple is currently only supported on BSDs and Android" ;;
   esac
@@ -111,12 +113,11 @@ if [[ "${target}" == *"@"* ]]; then
 else
   # NB: Sync with readme.
   case "${target}" in
+    riscv64*-android*) api_level=35 ;;
     *-android*)
       if [[ "${rustc_minor_version}" -ge 82 ]]; then
         # Rust 1.82 increased min api level of 32-bit targets to 21: https://github.com/rust-lang/rust/pull/120593
         api_level=21
-      else
-        api_level=''
       fi
       ;;
     *-freebsd*)
@@ -132,7 +133,7 @@ else
         esac
       fi
       ;;
-    riscv64*-netbsd) sys_version=11 ;;
+    riscv64*-netbsd*) sys_version=11 ;;
     *-netbsd*)
       # NetBSD have binary compatibility with previous releases.
       # Therefore, the default is the minimum supported version.
@@ -147,8 +148,8 @@ else
         esac
       else
         case "${target}" in
-          aarch64-*) sys_version=9 ;;
           aarch64_be-*) sys_version=10 ;;
+          aarch64-*) sys_version=9 ;;
           *) sys_version=8 ;;
         esac
       fi
