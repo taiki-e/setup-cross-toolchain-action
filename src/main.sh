@@ -58,7 +58,7 @@ export RUSTUP_MAX_RETRIES=10
 # As a general rule, we use the latest stable version or one previous stable
 # version as the default runner version.
 # NB: Sync with readme.
-# https://github.com/taiki-e/dockerfiles/pkgs/container/qemu-user
+# https://github.com/taiki-e/qemu/releases
 default_qemu_version='11.2'
 # https://github.com/taiki-e/dockerfiles/pkgs/container/valgrind
 default_valgrind_version='3.28.1'
