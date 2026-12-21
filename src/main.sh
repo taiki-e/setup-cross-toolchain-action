@@ -131,21 +131,19 @@ install_apt_packages() {
   if [[ ${#apt_packages[@]} -gt 0 ]]; then
     if [[ -n "${dpkg_add_architecture}" ]]; then
       sudo dpkg --add-architecture "${dpkg_add_architecture}"
-      case "${host}" in
-        x86_64*)
-          case "${dpkg_add_architecture}" in
-            amd64 | i386) ;;
-            *)
-              if grep -Fxq 'ID=ubuntu' /etc/os-release; then
-                # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
-                sudo tee -a -- /etc/apt/apt-mirrors.txt <<EOF
+      if [[ "${RUNNER_ARCH}" == X64 ]]; then
+        case "${dpkg_add_architecture}" in
+          amd64 | i386) ;;
+          *)
+            if grep -Fxq 'ID=ubuntu' /etc/os-release; then
+              # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
+              sudo tee -a -- /etc/apt/apt-mirrors.txt <<EOF
 http://ports.ubuntu.com/ubuntu-ports/	priority:10
 EOF
-              fi
-              ;;
-          esac
-          ;;
-      esac
+            fi
+            ;;
+        esac
+      fi
       dpkg_add_architecture=''
     fi
     retry sudo apt-get -o Acquire::Retries=10 -qq update
@@ -182,7 +180,7 @@ install_llvm() {
     *)
       local suite="llvm-toolchain-${codename}-${llvm_version}"
       # On Ubuntu 18.04 arm64, only the snapshot archive has LLVM 19.
-      if [[ "${suite}" == llvm-toolchain-bionic-19 && "${host}" == aarch64-* ]]; then
+      if [[ "${suite}" == llvm-toolchain-bionic-19 && "${RUNNER_ARCH}" == ARM64 ]]; then
         suite=llvm-toolchain-bionic
       fi
       sudo mkdir -pm755 -- /etc/apt/keyrings
@@ -254,10 +252,10 @@ install_rust_cross_toolchain() {
   install_docker
   # https://github.com/taiki-e/rust-cross-toolchain/pkgs/container/rust-cross-toolchain
   local arch
-  case "${host}" in
-    x86_64*) arch=amd64 ;;
-    aarch64-*) arch=arm64v8 ;;
-    *) bail "unrecognized host '${host}'" ;;
+  case "${host_arch}" in
+    x86_64) arch=amd64 ;;
+    aarch64) arch=arm64v8 ;;
+    *) bail "unsupported runner.arch '${RUNNER_ARCH}'" ;;
   esac
   retry docker create --name rust-cross-toolchain "ghcr.io/taiki-e/rust-cross-toolchain:${target}${sys_version}-dev-${arch}"
   docker cp -- "rust-cross-toolchain:/${target}" "${tmp}"/toolchain
@@ -352,12 +350,10 @@ EOF
   printf '::endgroup::\n'
 }
 install_qemu() {
+  if [[ -z "${host_arch}" ]]; then
+    bail "unsupported runner.arch '${RUNNER_ARCH}'"
+  fi
   printf '::group::Instal QEMU\n'
-  case "${RUNNER_ARCH}" in
-    X64) host_arch=x86_64 ;;
-    ARM64) host_arch=aarch64 ;;
-    *) bail "unsupported runner.arch '${RUNNER_ARCH}'" ;;
-  esac
   if [[ -z "${rust_cross_toolchain_used:-}" ]]; then
     qemu_bin_dir=/usr/bin
   else
@@ -813,24 +809,20 @@ setup_linux_host() {
                 apt_packages+=("${package}:${dpkg_arch}")
               done
             fi
-            if [[ -z "${use_qemu}" ]]; then
-              case "${host}" in
-                aarch64-*)
+            if [[ -z "${use_qemu}" && "${host_arch}" == aarch64 ]]; then
+              case "${target}" in
+                arm* | thumb*)
+                  if [[ ! -f "/usr/lib/${apt_target}/libstdc++.so.6" ]]; then
+                    dpkg_add_architecture="${dpkg_arch}"
+                    # TODO: can we reduce the setup time by providing an option to skip installing packages for C++?
+                    # TODO: other lang?
+                    apt_packages+=("libstdc++6:${dpkg_arch}")
+                  fi
                   case "${target}" in
-                    arm* | thumb*)
-                      if [[ ! -f "/usr/lib/${apt_target}/libstdc++.so.6" ]]; then
-                        dpkg_add_architecture="${dpkg_arch}"
-                        # TODO: can we reduce the setup time by providing an option to skip installing packages for C++?
-                        # TODO: other lang?
-                        apt_packages+=("libstdc++6:${dpkg_arch}")
-                      fi
-                      case "${target}" in
-                        arm-* | armv6*)
-                          # abi.cp15_barrier is set to 1 by default on AArch64 Linux.
-                          # https://github.com/rust-lang/rust/issues/60605
-                          sudo tee -- /proc/sys/abi/cp15_barrier <<<"2"
-                          ;;
-                      esac
+                    arm-* | armv6*)
+                      # abi.cp15_barrier is set to 1 by default on AArch64 Linux.
+                      # https://github.com/rust-lang/rust/issues/60605
+                      sudo tee -- /proc/sys/abi/cp15_barrier <<<"2"
                       ;;
                   esac
                   ;;
@@ -1364,8 +1356,14 @@ EOF2
   esac
 }
 
-case "${host}" in
-  *-linux-gnu*)
+# Unknown host arch is allowed for target == host case.
+host_arch=''
+case "${RUNNER_ARCH}" in
+  ARM64) host_arch=aarch64 ;;
+  X64) host_arch=x86_64 ;;
+esac
+case "${RUNNER_OS}" in
+  Linux)
     case "${target}" in
       *-linux-gnu*) ;;
       *) reject_package_input_option ;;
@@ -1377,7 +1375,7 @@ case "${host}" in
     valgrind_version="${INPUT_VALGRIND:-"${default_valgrind_version}"}"
     case "${target}" in
       csky-unknown-linux-gnuabiv2 | csky-unknown-linux-gnuabiv2hf)
-        if [[ "${host}" != x86_64-* ]]; then
+        if [[ "${host_arch}" != x86_64 ]]; then
           bail "C-SKY toolchain is only available on x86_64 Linux"
         fi
         if [[ "${runner}" == 'qemu-user@'* ]] || [[ -n "${INPUT_QEMU}" ]]; then
@@ -1394,7 +1392,7 @@ case "${host}" in
         ;;
       x86_64-unknown-linux-gnux32)
         reject_package_input_option
-        if [[ "${host}" != 'x86_64-'* ]]; then
+        if [[ "${host_arch}" != x86_64 ]]; then
           bail "x32 runner is only available on x86_64 Linux"
         fi
         if [[ "${runner}" == 'qemu-system@'* ]] || [[ -n "${INPUT_QEMU}" ]]; then
@@ -1413,15 +1411,15 @@ case "${host}" in
         case "${runner}" in
           '')
             if [[ "${host}" != "${target}" ]]; then
-              case "${host}" in
-                x86_64*)
+              case "${host_arch}" in
+                x86_64)
                   case "${target}" in
                     # On x86 with SSE2, qemu-user is not used by default.
                     x86_64* | i686-*) ;;
                     *) use_qemu=1 ;;
                   esac
                   ;;
-                aarch64-*)
+                aarch64)
                   case "${target}" in
                     aarch64-*) ;;
                     arm* | thumb*)
@@ -1432,7 +1430,7 @@ case "${host}" in
                     *) use_qemu=1 ;;
                   esac
                   ;;
-                *) bail "unrecognized host '${host}' for target '${target}'" ;;
+                *) bail "unsupported runner.arch '${RUNNER_ARCH}'" ;;
               esac
             fi
             ;;
@@ -1471,7 +1469,7 @@ case "${host}" in
     setup_linux_host
     ;;
   # GitHub-provided macOS/Windows runners support cross-compile for other architectures or environments.
-  *-darwin*)
+  macOS)
     reject_package_input_option
     case "${target}" in
       *-apple-*) ;;
@@ -1482,7 +1480,7 @@ case "${host}" in
       *) bail "unrecognized runner '${runner}'" ;;
     esac
     ;;
-  *-windows*)
+  Windows)
     reject_package_input_option
     case "${target}" in
       *-windows*) ;;
@@ -1494,15 +1492,11 @@ case "${host}" in
     esac
     case "${target}" in
       *-windows*-gnullvm)
+        if [[ -z "${host_arch}" ]]; then
+          bail "unsupported runner.arch '${RUNNER_ARCH}'"
+        fi
         # https://github.com/taiki-e/rust-cross-toolchain/blob/HEAD/docker/windows-gnullvm.Dockerfile
         toolchain_version=20240619
-        case "${host}" in
-          aarch64* | arm64*) host_arch=aarch64 ;;
-          arm* | thumb*) host_arch=armv7 ;;
-          x86_64*) host_arch=x86_64 ;;
-          i?86*) host_arch=i686 ;;
-          *) bail "unrecognized host '${host}'" ;;
-        esac
         retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}"/llvm-mingw.zip \
           "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}.zip"
         pushd -- "${runner_tmp}" >/dev/null
@@ -1512,7 +1506,7 @@ case "${host}" in
         ;;
     esac
     ;;
-  *) bail "unsupported host '${host}'" ;;
+  *) bail "unsupported runner.os '${RUNNER_OS}'" ;;
 esac
 
 if grep -Fxq -- "${target}" < <(rustup target list | cut -d' ' -f1); then
