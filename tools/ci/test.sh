@@ -96,7 +96,7 @@ run_native() {
   case "${target}" in
     x86_64-unknown-linux-gnux32) return ;; # Cargo runner is required.
     # .wasm file is not executable.
-    wasm32-wasip2) return ;;
+    wasm32-wasip[2-3]) return ;;
   esac
   if skip_run; then
     return

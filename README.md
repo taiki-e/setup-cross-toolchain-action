@@ -449,6 +449,7 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 | [`wasm32-wasip1`](https://doc.rust-lang.org/rustc/platform-support/wasm32-wasip1.html) | wasmtime | |
 | [`wasm32-wasip1-threads`](https://doc.rust-lang.org/rustc/platform-support/wasm32-wasip1-threads.html) | wasmtime | |
 | [`wasm32-wasip2`](https://doc.rust-lang.org/rustc/platform-support/wasm32-wasip2.html) | wasmtime | \[1] |
+| [`wasm32-wasip3`](https://doc.rust-lang.org/rustc/platform-support/wasm32-wasip3.html) | wasmtime | \[1] |
 | `wasm32-wasi` | wasmtime | [Removed in Rust 1.84](https://blog.rust-lang.org/2024/04/09/updates-to-rusts-wasi-targets) |
 
 \[1]: binfmt does not work due to `.wasm` file in this target is not marked as executable.

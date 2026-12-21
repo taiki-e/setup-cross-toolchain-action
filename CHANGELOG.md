@@ -10,6 +10,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+- Support `wasm32-wasip3` on Linux with Wasmtime.
+
 - Update the default FreeBSD version on Rust 1.97+ to 14 to align [upstream change](https://github.com/rust-lang/rust/pull/156607).
 
 - Update the default NetBSD version on Rust 1.99+ to 10 to align [upstream change](https://github.com/rust-lang/rust/pull/158734).

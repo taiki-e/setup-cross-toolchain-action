@@ -229,6 +229,7 @@ jobs:
           - { target: wasm32-wasip1 }
           - { target: wasm32-wasip1-threads }
           - { target: wasm32-wasip2 }
+          - { target: wasm32-wasip3 }
 
           # macOS
           # rustup target list | grep -F -e '-darwin'
