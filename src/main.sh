@@ -756,6 +756,15 @@ install_docker() {
     install_apt_packages
   fi
 }
+reject_package_input_option() {
+  if [[ ${#packages[@]} -gt 0 ]]; then
+    if [[ "${RUNNER_OS}" == Linux ]]; then
+      bail "'package' input option is not supported yet for ${target}"
+    else
+      bail "'package' input option is not supported yet on ${RUNNER_OS} host"
+    fi
+  fi
+}
 
 setup_linux_host() {
   apt_packages=()
@@ -779,9 +788,7 @@ setup_linux_host() {
           # (tier3) Toolchains for aarch64_be-linux-gnu/armeb-linux-gnueabi/riscv32-linux-gnu is not available in APT.
           # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh#L17
           aarch64_be-unknown-linux-gnu | armeb-unknown-linux-gnueabi* | csky-unknown-linux-gnuabiv2 | csky-unknown-linux-gnuabiv2hf | riscv32gc-unknown-linux-gnu | loongarch64-unknown-linux-gnu)
-            if [[ ${#packages[@]} -gt 0 ]]; then
-              bail "'package' input option is not supported yet for ${target}"
-            fi
+            reject_package_input_option
             install_rust_cross_toolchain
             ;;
           arm-unknown-linux-gnueabihf)
@@ -800,6 +807,7 @@ setup_linux_host() {
               sparc-*)
                 # Toolchain for sparc-linux-gnu is not available in APT,
                 # but we can use -m32 with sparc64-linux-gnu multilib.
+                reject_package_input_option
                 cc_target=sparc-linux-gnu
                 apt_target=sparc64-linux-gnu
                 multilib=1
@@ -1349,6 +1357,10 @@ EOF2
 
 case "${host}" in
   *-linux-gnu*)
+    case "${target}" in
+      *-linux-gnu*) ;;
+      *) reject_package_input_option ;;
+    esac
     use_qemu=''
     use_qemu_system=''
     use_valgrind=''
@@ -1372,11 +1384,9 @@ case "${host}" in
         esac
         ;;
       x86_64-unknown-linux-gnux32)
+        reject_package_input_option
         if [[ "${host}" != 'x86_64-'* ]]; then
           bail "x32 runner is only available on x86_64 Linux"
-        fi
-        if [[ ${#packages[@]} -gt 0 ]]; then
-          bail "'package' input option is not yet supported for ${target}"
         fi
         if [[ "${runner}" == 'qemu-system@'* ]] || [[ -n "${INPUT_QEMU}" ]]; then
           bail "specifying the QEMU version is not yet supported for x32"
@@ -1448,17 +1458,12 @@ case "${host}" in
       *-windows-gnu*) ;; # Checked in setup_linux_host
       *) bail "target '${target}' is not supported yet on Linux host" ;;
     esac
-    if [[ ${#packages[@]} -gt 0 ]]; then
-      case "${target}" in
-        *-linux-gnu*) ;;
-        *) bail "'package' input option is not supported yet for ${target}" ;;
-      esac
-    fi
 
     setup_linux_host
     ;;
   # GitHub-provided macOS/Windows runners support cross-compile for other architectures or environments.
   *-darwin*)
+    reject_package_input_option
     case "${target}" in
       *-apple-*) ;;
       *) bail "target '${target}' is not supported yet on macOS host" ;;
@@ -1467,11 +1472,9 @@ case "${host}" in
       '' | native | none) ;;
       *) bail "unrecognized runner '${runner}'" ;;
     esac
-    if [[ ${#packages[@]} -gt 0 ]]; then
-      bail "'package' input option is not supported yet on macOS host"
-    fi
     ;;
   *-windows*)
+    reject_package_input_option
     case "${target}" in
       *-windows*) ;;
       *) bail "target '${target}' is not supported yet on Windows host" ;;
@@ -1480,9 +1483,6 @@ case "${host}" in
       '' | native | none) ;;
       *) bail "unrecognized runner '${runner}'" ;;
     esac
-    if [[ ${#packages[@]} -gt 0 ]]; then
-      bail "'package' input option is not supported yet on Windows host"
-    fi
     case "${target}" in
       *-windows*-gnullvm)
         # https://github.com/taiki-e/rust-cross-toolchain/blob/HEAD/docker/windows-gnullvm.Dockerfile

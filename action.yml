@@ -37,3 +37,4 @@ runs:
         INPUT_WINE: ${{ inputs.wine }}
         INPUT_PACKAGE: ${{ inputs.package }}
         RUNNER_ARCH: ${{ runner.arch }}
+        RUNNER_OS: ${{ runner.os }}
