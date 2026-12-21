@@ -345,12 +345,15 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 
 **Supported API levels:**
 
-- 26-33 \[1]
-- 22-24
-- 21 (default on Rust [1.82+](https://github.com/rust-lang/rust/pull/120593))
-- 19 (default on Rust pre-1.82)
+| API level | note |
+| --------- | ---- |
+| 26-33 | \[1] |
+| 22-24 | |
+| 21 | default on Rust [1.82+](https://github.com/rust-lang/rust/pull/120593) \[2] |
+| 19 | default on Rust pre-1.82 \[2] |
 
-\[1]: This action currently uses the API level 24 system image for runner, so `cargo test` and `cargo run` may not work on API level 26+.<br>
+\[1]: This action currently uses the API level 24 system image for runner, so `cargo test` and `cargo run` may not work when API level 26+ is specified.<br>
+\[2]: For targets with a higher API level requirement, that API level becomes the default.<br>
 
 You can select/pin the API level by using `@` syntax in `target` option. For example:
 
@@ -362,12 +365,9 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 
 ### FreeBSD
 
-| FreeBSD | Clang | C++ | test | host |
-| ------- | ----- | --- | ---- | ---- |
-| 14, 15 | 19 (21 on Ubuntu 26.04) | ✓ (libc++) | | Ubuntu, Debian |
-| 12, 13 | \[1] | ✓ (libc++) | | Ubuntu, Debian |
-
-\[1]: Clang 21 on Ubuntu 26.04, Clang 19 on Debian 13, Clang 18 on Ubuntu 24.04, Clang 13 on Ubuntu 18.04, otherwise Clang 15.<br>
+| C++ | test | host |
+| --- | ---- | ---- |
+| ✓ (libc++) | | Ubuntu, Debian |
 
 **Supported targets:**
 
@@ -381,10 +381,15 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 
 **Supported FreeBSD versions:**
 
-- 15
-- 14 (default on Rust [1.97+](https://github.com/rust-lang/rust/pull/156607))
-- 13 (*EoL on [2026-04-30](https://www.freebsd.org/security/unsupported/)*)
-- 12 (default on Rust pre-1.97, *EoL on [2023-12-31](https://www.freebsd.org/security/unsupported/)*)
+| FreeBSD | Clang | note |
+| ------- | ----- | ---- |
+| 15 | 19 (21 on Ubuntu 26.04) | |
+| 14 | 19 (21 on Ubuntu 26.04) | default on Rust [1.97+](https://github.com/rust-lang/rust/pull/156607) \[1] |
+| 13 | \[2] | *EoL on [2026-04-30](https://www.freebsd.org/security/unsupported/)* |
+| 12 | \[2] | default on Rust pre-1.97 \[1], *EoL on [2023-12-31](https://www.freebsd.org/security/unsupported/)* |
+
+\[1]: For targets with a higher version requirement, that version becomes the default.<br>
+\[2]: Clang 21 on Ubuntu 26.04, Clang 19 on Debian 13, Clang 18 on Ubuntu 24.04, Clang 13 on Ubuntu 18.04, otherwise Clang 15.<br>
 
 You can select/pin the version by using `@` syntax in `target` option. For example:
 
@@ -396,9 +401,9 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 ### NetBSD
 
-| GCC | C++ | test | host |
-| --- | --- | ---- | ---- |
-| 7.5.0 | ✓ (libstdc++) | | x86_64 Linux (glibc 2.27+) |
+| C++ | test | host |
+| --- | ---- | ---- |
+| ✓ (libstdc++) | | x86_64 Linux (glibc 2.27+) |
 
 **Supported targets:**
 
@@ -411,10 +416,14 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 **Supported NetBSD versions:**
 
-- 11
-- 10 (default on Rust [1.99+](https://github.com/rust-lang/rust/pull/158734))
-- 9 (default on Rust [1.67](https://github.com/rust-lang/rust/pull/103709)-1.98, *EoL on [2026-08-31](https://www.netbsd.org/releases/formal.html#history)*)
-- 8 (default on Rust pre-1.67, *EoL on [2024-05-04](https://www.netbsd.org/releases/formal.html#history)*)
+| NetBSD | GCC | note |
+| ------ | --- | ---- |
+| 11 | 12 | |
+| 10 | 10 | default on Rust [1.99+](https://github.com/rust-lang/rust/pull/158734) \[1] |
+| 9 | 7 | default on Rust [1.67](https://github.com/rust-lang/rust/pull/103709)-1.98 \[1], *EoL on [2026-08-31](https://www.netbsd.org/releases/formal.html#history)* |
+| 8 | 5 | default on Rust pre-1.67 \[1], *EoL on [2024-05-04](https://www.netbsd.org/releases/formal.html#history)* |
+
+\[1]: For targets with a higher version requirement, that version becomes the default.<br>
 
 You can select/pin the version by using `@` syntax in `target` option. For example:
 
@@ -428,7 +437,7 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | libc | GCC | C++ | test | host |
 | ---- | --- | --- | ---- | ---- |
-| illumos 20210501 | 8.5.0 | ✓ (libstdc++) | | x86_64 Linux (any libc) |
+| illumos 20210501 | 8 | ✓ (libstdc++) | | x86_64 Linux (any libc) |
 
 **Supported targets:**
 
@@ -440,7 +449,7 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | libc | Clang | C++ | test | host |
 | ---- | ----- | --- | ---- | ---- |
-| wasi-sdk 34 (wasi-libc 2e6fb9d) | 23 | ? (libc++) | ✓ | Linux (glibc 2.28+) |
+| wasi-sdk 34 | 23 | ? (libc++) | ✓ | Linux (glibc 2.28+) |
 
 **Supported targets:**
 
