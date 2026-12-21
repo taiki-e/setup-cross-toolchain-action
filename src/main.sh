@@ -132,6 +132,7 @@ else
         esac
       fi
       ;;
+    riscv64*-netbsd) sys_version=11 ;;
     *-netbsd*)
       # NetBSD have binary compatibility with previous releases.
       # Therefore, the default is the minimum supported version.
