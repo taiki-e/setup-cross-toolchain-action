@@ -518,7 +518,7 @@ EOF
 #!/usr/bin/env bash
 set -CeEuo pipefail
 IFS=$'\n\t'
-image_dir=$(cd -- "$(dirname -- "$0")/.." && pwd)
+image_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd)
 tmp=$(mktemp -d "${image_dir}/run.XXXXXXXXXX")
 trap -- 'rm -rf -- "${tmp:?}"' EXIT
 install -m 0755 -- "$1" "${tmp}/test"
@@ -1109,7 +1109,7 @@ EOF
             cat >"${runner_path}" <<EOF
 #!/bin/sh
 set -eu
-HOME=\$(cd -- "\$(dirname -- "\$0")/../home" && pwd)
+HOME=\$(CDPATH='' cd -P -- "\$(dirname -- "\$0")/../home" && pwd)
 export HOME WINEPREFIX="\${HOME}/.wine"
 export WINEPATH="${winepath};\${WINEPATH:-}"
 exec ${wine_exe} "\$@"
