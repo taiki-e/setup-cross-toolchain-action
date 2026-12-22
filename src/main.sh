@@ -393,7 +393,7 @@ install_qemu() {
     7.2) qemu_hash='82aaeb97da6df622679540bb386b6cf7444605f58b55bdbb9326712f2aba8187' ;;
     *)
       if [[ ! "${qemu_version}" =~ ^[0-9]+\.[0-9]+$ ]]; then
-        bail "unrecognized QEMU version '${qemu_version}'; supported format is <major>.<minor>"
+        bail "invalid QEMU version '${qemu_version}'; supported format is <major>.<minor>"
       fi
       bail "unsupported QEMU version '${qemu_version}'"
       ;;
@@ -681,8 +681,9 @@ register_binfmt() {
   printf '::endgroup::\n'
 }
 install_valgrind() {
+  # TODO: we should accept <major>.<minor>.
   if [[ ! "${valgrind_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    bail "unrecognized Valgrind version '${valgrind_version}'"
+    bail "invalid Valgrind version '${valgrind_version}'; supported format is <major>.<minor>.<patch>"
   fi
   printf '::group::Instal Valgrind\n'
   # TODO: distribute the latest valgrind without docker
@@ -707,6 +708,7 @@ install_docker() {
     install_apt_packages
   fi
 }
+
 reject_package_input_option() {
   if [[ ${#packages[@]} -gt 0 ]]; then
     if [[ "${RUNNER_OS}" == Linux ]]; then
@@ -715,6 +717,9 @@ reject_package_input_option() {
       bail "'package' input option is not supported yet on ${RUNNER_OS} host"
     fi
   fi
+}
+reject_runner_input_option() {
+  bail "invalid runner '${runner}' for ${target}"
 }
 
 setup_linux_host() {
@@ -1006,7 +1011,7 @@ EOF
             register_binfmt wasmtime
             ;;
           none) ;;
-          *) bail "unrecognized runner '${runner}'" ;;
+          *) reject_runner_input_option ;;
         esac
         ;;
       *-windows-gnu*)
@@ -1036,7 +1041,7 @@ EOF
                 case "${runner}" in
                   '' | wine) ;;
                   wine@*) bail "specifying Wine version for AArch64 Windows is not yet supported" ;;
-                  *) bail "unrecognized runner '${runner}'" ;;
+                  *) reject_runner_input_option ;;
                 esac
                 sudo cp -- "${wine_root}"/lib/ld-linux-aarch64.so.1 /lib/
                 qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
@@ -1055,7 +1060,7 @@ EOF
                 case "${runner}" in
                   '' | wine) wine_version="${INPUT_WINE:-"${default_wine_version}"}" ;;
                   wine@*) wine_version="${runner#*@}" ;;
-                  *) bail "unrecognized runner '${runner}'" ;;
+                  *) reject_runner_input_option ;;
                 esac
                 case "${id}:${version_id}" in
                   ubuntu:1?.* | ubuntu:2[0-4].* | ubuntu:25.04 | debian:[0-9] | debian:1[0-3])
@@ -1387,7 +1392,7 @@ case "${RUNNER_OS}" in
             qemu_version='9.0'
             ;;
           none) ;;
-          *) bail "unrecognized runner '${runner}'" ;;
+          *) reject_runner_input_option ;;
         esac
         ;;
       x86_64-unknown-linux-gnux32)
@@ -1404,7 +1409,7 @@ case "${RUNNER_OS}" in
             qemu_version='11.2'
             ;;
           native | none) ;;
-          *) bail "unrecognized runner '${runner}'" ;;
+          *) reject_runner_input_option ;;
         esac
         ;;
       *-linux-* | *-android*)
@@ -1449,7 +1454,7 @@ case "${RUNNER_OS}" in
             valgrind_version="${runner#*@}"
             packages+=(libc6-dbg)
             ;;
-          *) bail "unrecognized runner '${runner}'" ;;
+          *) reject_runner_input_option ;;
         esac
         ;;
       *-freebsd* | *-netbsd* | *-illumos*)
@@ -1458,7 +1463,7 @@ case "${RUNNER_OS}" in
         # https://cirrus-ci.org/guide/FreeBSD
         case "${runner}" in
           '' | none) ;;
-          *) bail "unrecognized runner '${runner}'" ;;
+          *) reject_runner_input_option ;;
         esac
         ;;
       *-wasi*) ;;        # Checked in setup_linux_host
@@ -1477,7 +1482,7 @@ case "${RUNNER_OS}" in
     esac
     case "${runner}" in
       '' | native | none) ;;
-      *) bail "unrecognized runner '${runner}'" ;;
+      *) reject_runner_input_option ;;
     esac
     ;;
   Windows)
@@ -1488,7 +1493,7 @@ case "${RUNNER_OS}" in
     esac
     case "${runner}" in
       '' | native | none) ;;
-      *) bail "unrecognized runner '${runner}'" ;;
+      *) reject_runner_input_option ;;
     esac
     case "${target}" in
       *-windows*-gnullvm)
