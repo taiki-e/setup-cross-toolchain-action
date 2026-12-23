@@ -114,6 +114,7 @@ fi
 target_lower="${target//-/_}"
 target_lower="${target_lower//./_}"
 target_upper=$(LC_ALL=C tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
+rustup_targets=$(RUSTUP_TERM_COLOR=never rustup target list | cut -d' ' -f1)
 runner_tmp=$(mktemp -d "${RUNNER_TEMP:?}/setup-cross-toolchain-action.XXXXXXXXXX")
 tmp="${runner_tmp}/tmp"
 cleanup() {
@@ -1514,7 +1515,7 @@ case "${RUNNER_OS}" in
   *) bail "unsupported runner.os '${RUNNER_OS}'" ;;
 esac
 
-if grep -Fxq -- "${target}" < <(rustup target list | cut -d' ' -f1); then
+if grep -Fxq -- "${target}" <<<"${rustup_targets}"; then
   if [[ "${target}" != "${host}" ]]; then
     g retry rustup target add "${target}"
   fi
