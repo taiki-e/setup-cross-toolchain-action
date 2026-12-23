@@ -20,6 +20,8 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 - Android toolchain installation no longer uses docker.
 
+- FreeBSD toolchain installation no longer overrides the default clang.
+
 ## [1.46.1] - 2026-12-17
 
 - Fix compatibility issue with `cargo careful` on C-SKY Linux targets.

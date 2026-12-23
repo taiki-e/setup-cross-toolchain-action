@@ -389,7 +389,7 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 | ------- | ----- | ---- |
 | 15 | 19 (21 on Ubuntu 26.04) | |
 | 14 | 19 (21 on Ubuntu 26.04) | default on Rust [1.97+](https://github.com/rust-lang/rust/pull/156607) \[1] |
-| 13 | \[2] | *EoL on [2026-04-30](https://www.freebsd.org/security/unsupported/)* |
+| 13 | 19 (21 on Ubuntu 26.04) | *EoL on [2026-04-30](https://www.freebsd.org/security/unsupported/)* |
 | 12 | \[2] | default on Rust pre-1.97 \[1], *EoL on [2023-12-31](https://www.freebsd.org/security/unsupported/)* |
 
 \[1]: For targets with a higher version requirement, that version becomes the default.<br>

@@ -33,7 +33,7 @@ esac
 # TODO: Print glibc version
 uname -m
 case "${target}" in
-  *-android*)
+  *-android* | *-freebsd*)
     cc="CC_${target_lower}"
     ar="AR_${target_lower}"
     bindgen_args="BINDGEN_EXTRA_CLANG_ARGS_${target_lower}"

@@ -173,13 +173,13 @@ install_llvm() {
   fi
   install_apt_packages
   codename=$(grep -E '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2)
-  # FreeBSD 14.5's libc++ requires Clang 19 or newer.
+  # FreeBSD 13.5 ships libc++ 19. FreeBSD 14.5's libc++ requires Clang 19 or newer.
   case "${codename}:${sys_version}" in
-    resolute:*) llvm_version=21 ;;   # ubuntu 26.04
-    trixie:*) llvm_version=19 ;;     # debian 13
-    bionic:1[23]) llvm_version=13 ;; # ubuntu 18.04
-    noble:1[23]) llvm_version=18 ;;  # ubuntu 24.04
-    *:1[23]) llvm_version=15 ;;
+    resolute:*) llvm_version=21 ;; # ubuntu 26.04
+    trixie:*) llvm_version=19 ;;   # debian 13
+    bionic:12) llvm_version=13 ;;  # ubuntu 18.04
+    noble:12) llvm_version=18 ;;   # ubuntu 24.04
+    *:12) llvm_version=15 ;;
     *) llvm_version=19 ;;
   esac
   case "${codename}" in
@@ -191,26 +191,22 @@ install_llvm() {
         suite=llvm-toolchain-bionic
       fi
       sudo mkdir -pm755 -- /etc/apt/keyrings
-      retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 https://apt.llvm.org/llvm-snapshot.gpg.key \
-        | sudo gpg --dearmor -o /etc/apt/keyrings/llvm-snapshot.gpg
+      retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}/llvm-snapshot.gpg.key" \
+        https://apt.llvm.org/llvm-snapshot.gpg.key
+      gpg --dearmor -o "${tmp}/llvm-snapshot.gpg" "${tmp}/llvm-snapshot.gpg.key"
+      sudo install -m 0644 -- "${tmp}/llvm-snapshot.gpg" /etc/apt/keyrings/llvm-snapshot.gpg
       sudo tee -- "/etc/apt/sources.list.d/${suite}.list" >/dev/null \
         <<<"deb [signed-by=/etc/apt/keyrings/llvm-snapshot.gpg] https://apt.llvm.org/${codename}/ ${suite} main"
       ;;
   esac
   apt_packages+=(
     clang-"${llvm_version}"
-    libc++-"${llvm_version}"-dev
-    libc++abi-"${llvm_version}"-dev
     libclang-"${llvm_version}"-dev
     lld-"${llvm_version}"
     llvm-"${llvm_version}"
     llvm-"${llvm_version}"-dev
   )
   install_apt_packages
-  for tool in /usr/bin/clang*-"${llvm_version}" /usr/bin/llvm-*-"${llvm_version}" /usr/bin/*lld*-"${llvm_version}" /usr/bin/wasm-ld-"${llvm_version}"; do
-    local link="${tool%"-${llvm_version}"}"
-    sudo update-alternatives --install "${link}" "${link##*/}" "${tool}" 100
-  done
   printf '::endgroup::\n'
 }
 set_gcc() {
@@ -240,15 +236,16 @@ OBJDUMP=${prefix}objdump
 EOF
 }
 set_llvm_binutils() {
+  local prefix="${1:-}llvm-"
   cat >>"${GITHUB_ENV}" <<EOF
-AR_${target_lower}=llvm-ar
-RANLIB_${target_lower}=llvm-ranlib
-AR=llvm-ar
-NM=llvm-nm
-STRIP=llvm-strip
-OBJCOPY=llvm-objcopy
-OBJDUMP=llvm-objdump
-READELF=llvm-readelf
+AR_${target_lower}=${prefix}ar
+RANLIB_${target_lower}=${prefix}ranlib
+AR=${prefix}ar
+NM=${prefix}nm
+STRIP=${prefix}strip
+OBJCOPY=${prefix}objcopy
+OBJDUMP=${prefix}objdump
+READELF=${prefix}readelf
 EOF
 }
 install_rust_cross_toolchain() {
@@ -273,6 +270,19 @@ install_rust_cross_toolchain() {
       ;;
   esac
   docker rm -f -- rust-cross-toolchain >/dev/null
+  if [[ "${target}" == *-freebsd* ]]; then
+    install_llvm
+    local llvm_bin="/usr/lib/llvm-${llvm_version}/bin" prefix="${tmp}/toolchain/bin/${target}-" tool
+    local llvm_tools=(ar ranlib nm strip objcopy objdump readelf addr2line)
+    sed -Ei "1a export PATH=\"${llvm_bin}:\${PATH}\"" "${prefix}clang"{,++}
+    # CMake looks for both target-ar and target-llvm-ar next to the compiler.
+    for tool in "${llvm_tools[@]}"; do
+      ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}${tool}"
+      ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}llvm-${tool}"
+    done
+    ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld"
+    ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld.lld"
+  fi
   case "${target}" in
     csky-*)
       toolchain_dir="${runner_tmp}/${target}"
@@ -325,6 +335,10 @@ EOF
     *) sysroot_dir="${toolchain_dir}/${target}" ;;
   esac
   case "${target}" in
+    *-freebsd*)
+      set_clang "${toolchain_dir}/bin/${target}-"
+      set_llvm_binutils "${llvm_bin}/"
+      ;;
     wasm32-wasi)
       # Do not use prefixed Clang for wasi due to rustc 1.68.0 bug: https://github.com/rust-lang/rust/pull/109156
       set_clang ''
@@ -988,7 +1002,7 @@ EOF
           fi
         fi
         install_rust_cross_toolchain
-        install_llvm
+        cc_target="${target/riscv64gc/riscv64}${sys_version}"
         ;;
       *-netbsd*)
         # TODO: warn unsupported versions.
@@ -1172,7 +1186,7 @@ EOF
     fi
     local bindgen_args="--sysroot=${bindgen_sysroot}"
     case "${target}" in
-      *-android*) bindgen_args+=" --target=${cc_target}" ;;
+      *-android* | *-freebsd*) bindgen_args+=" --target=${cc_target}" ;;
     esac
     printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=%s\n' "${target_lower}" "${bindgen_args}" >>"${GITHUB_ENV}"
   fi
