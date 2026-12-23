@@ -113,7 +113,7 @@ if [[ "${target}" == *"@"* ]]; then
 fi
 target_lower="${target//-/_}"
 target_lower="${target_lower//./_}"
-target_upper=$(tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
+target_upper=$(LC_ALL=C tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
 runner_tmp=$(mktemp -d "${RUNNER_TEMP:?}/setup-cross-toolchain-action.XXXXXXXXXX")
 tmp="${runner_tmp}/tmp"
 cleanup() {

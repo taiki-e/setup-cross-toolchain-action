@@ -22,7 +22,7 @@ fi
 target="${target%@*}"
 target_lower="${target//-/_}"
 target_lower="${target_lower//./_}"
-target_upper=$(tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
+target_upper=$(LC_ALL=C tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
 wd="$2"
 base_rustflags="${RUSTFLAGS:-}"
 exe=''
