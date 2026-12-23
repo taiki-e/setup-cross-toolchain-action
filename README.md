@@ -183,38 +183,38 @@ jobs:
 
 | target | host | runner | note |
 | ------ | ---- | ------ | ---- |
-| [`aarch64-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
-| `aarch64_be-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[2] | qemu-user | tier3 |
-| `arm-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user, native (aarch64 Debian host only) | |
-| [`armeb-unknown-linux-gnueabi`](https://doc.rust-lang.org/rustc/platform-support/armeb-unknown-linux-gnueabi.html) | Ubuntu (18.04,        22.04),        Debian (10, 11, 12, 13) \[3] | qemu-user | tier3 |
-| `armv5te-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user, native (aarch64 Debian host only) | |
-| [`armv7-unknown-linux-gnueabi`](https://doc.rust-lang.org/rustc/platform-support/armv7-unknown-linux-gnueabi.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user, native (aarch64 Debian host only) | |
-| [`armv7-unknown-linux-gnueabihf`](https://doc.rust-lang.org/rustc/platform-support/armv7-unknown-linux-gnueabi.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
-| [`csky-unknown-linux-gnuabiv2`](https://doc.rust-lang.org/rustc/platform-support/csky-unknown-linux-gnuabiv2.html) | x86_64 Ubuntu (22.04, 24.04) | qemu-user | tier3, experimental |
-| [`csky-unknown-linux-gnuabiv2hf`](https://doc.rust-lang.org/rustc/platform-support/csky-unknown-linux-gnuabiv2.html) | x86_64 Ubuntu (22.04, 24.04) | qemu-user | tier3, experimental |
-| `i586-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) \[1] | native (x86_64 host only), qemu-user (default) | \[6], [Demotion to tier 3 is proposed](https://github.com/rust-lang/compiler-team/issues/1054) |
-| `i686-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04) \[1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | \[6] |
-| [`loongarch64-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/loongarch-linux.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[4] | qemu-user | experimental |
-| `mips-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
-| `mips64-unknown-linux-gnuabi64` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
-| `mips64el-unknown-linux-gnuabi64` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
-| [`mipsel-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/mipsel-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
-| [`mipsisa32r6-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 \[7] |
-| [`mipsisa32r6el-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 \[7] |
-| [`mipsisa64r6-unknown-linux-gnuabi64`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu               (22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
-| [`mipsisa64r6el-unknown-linux-gnuabi64`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu        (20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | tier3 |
-| `powerpc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
-| `powerpc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
-| [`powerpc64le-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/powerpc64le-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
-| `riscv32gc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[5] | qemu-user | |
-| [`riscv64a23-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/riscv64a23-unknown-linux-gnu.html) | ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
-| [`riscv64gc-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/riscv64gc-unknown-linux-gnu.html) | ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
-| [`s390x-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/s390x-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
-| `sparc-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10,     12, 13) \[1] | qemu-user | tier3, experimental |
-| `sparc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10, 11, 12, 13) \[1] | qemu-user | |
-| `thumbv7neon-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, aarch64 host only), qemu-user | |
-| `x86_64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10, 11, 12, 13) \[1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | |
-| `x86_64-unknown-linux-gnux32` | x86_64 Ubuntu (22.04, 24.04) \[1] | [qemu-system](#qemu-system-runner) (default), native (requires kernel support) | experimental |
+| [`aarch64-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/aarch64-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
+| `aarch64_be-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04, 26.04), Debian (10-13) \[2] | qemu-user | tier3 |
+| `arm-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user, native (aarch64 Debian host only) | |
+| [`armeb-unknown-linux-gnueabi`](https://doc.rust-lang.org/rustc/platform-support/armeb-unknown-linux-gnueabi.html) | Ubuntu (18.04,        22.04), Debian (10-13) \[3] | qemu-user | tier3 |
+| `armv5te-unknown-linux-gnueabi` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user, native (aarch64 Debian host only) | |
+| [`armv7-unknown-linux-gnueabi`](https://doc.rust-lang.org/rustc/platform-support/armv7-unknown-linux-gnueabi.html) | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user, native (aarch64 Debian host only) | |
+| [`armv7-unknown-linux-gnueabihf`](https://doc.rust-lang.org/rustc/platform-support/armv7-unknown-linux-gnueabi.html) | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | native (default, aarch64 host only), qemu-user, valgrind (aarch64 host only) | |
+| [`csky-unknown-linux-gnuabiv2`](https://doc.rust-lang.org/rustc/platform-support/csky-unknown-linux-gnuabiv2.html) | x86_64 Ubuntu (22.04, 24.04, 26.04) | qemu-user | tier3, experimental |
+| [`csky-unknown-linux-gnuabiv2hf`](https://doc.rust-lang.org/rustc/platform-support/csky-unknown-linux-gnuabiv2.html) | x86_64 Ubuntu (22.04, 24.04, 26.04) | qemu-user | tier3, experimental |
+| `i586-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04) \[1] | native (x86_64 host only), qemu-user (default) | \[6], [Demotion to tier 3 is proposed](https://github.com/rust-lang/compiler-team/issues/1054) |
+| `i686-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04) \[1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | \[6] |
+| [`loongarch64-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/loongarch-linux.html) | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[4] | qemu-user | experimental |
+| `mips-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 |
+| `mips64-unknown-linux-gnuabi64` | Ubuntu (18.04,        22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 |
+| `mips64el-unknown-linux-gnuabi64` | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 |
+| [`mipsel-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/mipsel-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 |
+| [`mipsisa32r6-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu               (22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 \[7] |
+| [`mipsisa32r6el-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu        (20.04, 22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 \[7] |
+| [`mipsisa64r6-unknown-linux-gnuabi64`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu               (22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 |
+| [`mipsisa64r6el-unknown-linux-gnuabi64`](https://doc.rust-lang.org/rustc/platform-support/mips-release-6.html) | Ubuntu        (20.04, 22.04, 24.04), Debian (10-13) \[1] | qemu-user | tier3 |
+| `powerpc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user | |
+| `powerpc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user | |
+| [`powerpc64le-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/powerpc64le-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user | |
+| `riscv32gc-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[5] | qemu-user | |
+| [`riscv64a23-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/riscv64a23-unknown-linux-gnu.html) | ubuntu (18.04,        22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user | |
+| [`riscv64gc-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/riscv64gc-unknown-linux-gnu.html) | ubuntu (18.04,        22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user | |
+| [`s390x-unknown-linux-gnu`](https://doc.rust-lang.org/rustc/platform-support/s390x-unknown-linux-gnu.html) | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user | |
+| `sparc-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04, 26.04), Debian (10, 12, 13) \[1] | qemu-user | tier3, experimental |
+| `sparc64-unknown-linux-gnu` | Ubuntu (18.04,        22.04, 24.04, 26.04), Debian (10-13) \[1] | qemu-user | |
+| `thumbv7neon-unknown-linux-gnueabihf` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | native (default, aarch64 host only), qemu-user | |
+| `x86_64-unknown-linux-gnu` | Ubuntu (18.04, 20.04, 22.04, 24.04, 26.04), Debian (10-13) \[1] | native (default, x86_64 host only), qemu-user, valgrind (x86_64 host only) | |
+| `x86_64-unknown-linux-gnux32` | x86_64 Ubuntu (22.04, 24.04, 26.04) \[1] | [qemu-system](#qemu-system-runner) (default), native (requires kernel support) | experimental |
 
 \[1]: [GCC 15](https://packages.ubuntu.com/en/resolute/gcc), [glibc 2.43](https://packages.ubuntu.com/en/resolute/libc6-dev) on Ubuntu 26.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc), [glibc 2.39](https://packages.ubuntu.com/en/noble/libc6-dev) on Ubuntu 24.04. [GCC 11](https://packages.ubuntu.com/en/jammy/gcc), [glibc 2.35](https://packages.ubuntu.com/en/jammy/libc6-dev) on Ubuntu 22.04. GCC 9, glibc 2.31 on Ubuntu 20.04. GCC 7, glibc 2.27 on Ubuntu 18.04. [GCC 14](https://packages.debian.org/en/trixie/gcc), [glibc 2.41](https://packages.debian.org/en/trixie/libc6-dev) on Debian 13. [GCC 12](https://packages.debian.org/en/bookworm/gcc), [glibc 2.36](https://packages.debian.org/en/bookworm/libc6-dev) on Debian 12. [GCC 10](https://packages.debian.org/en/bullseye/gcc), [glibc 2.31](https://packages.debian.org/en/bullseye/libc6-dev) on Debian 11. [GCC 8](https://packages.debian.org/en/buster/gcc), [glibc 2.28](https://packages.debian.org/en/buster/libc6-dev) on Debian 10.<br>
 \[2]: GCC 14, glibc 2.40<br>
@@ -473,9 +473,9 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | target | host | runner | note |
 | ------ | ---- | ------ | ---- |
-| [`x86_64-pc-windows-gnu`](https://doc.rust-lang.org/rustc/platform-support/windows-gnu.html) | Windows, Ubuntu (22.04, 24.04), Debian (11, 12) \[1] | native (Windows host) / wine (Linux host) | |
+| [`x86_64-pc-windows-gnu`](https://doc.rust-lang.org/rustc/platform-support/windows-gnu.html) | Windows, Ubuntu (22.04, 24.04, 26.04), Debian (11-13) \[1] | native (Windows host) / wine (Linux host) | |
 
-\[1]: [GCC 13](https://packages.ubuntu.com/en/resolute/gcc-mingw-w64-base), [MinGW-w64 13](https://packages.ubuntu.com/en/resolute/mingw-w64-x86-64-dev) on Ubuntu 26.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc-mingw-w64-base), [MinGW-w64 11](https://packages.ubuntu.com/en/noble/mingw-w64-x86-64-dev) on Ubuntu 24.04. [GCC 10](https://packages.ubuntu.com/en/jammy/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.ubuntu.com/en/jammy/mingw-w64-x86-64-dev) on Ubuntu 22.04. [GCC 14](https://packages.debian.org/en/trixie/gcc-mingw-w64-base), [MinGW-w64 12](https://packages.debian.org/en/trixie/mingw-w64-x86-64-dev) on Debian 12. [GCC 12](https://packages.debian.org/en/bookworm/gcc-mingw-w64-base), [MinGW-w64 10](https://packages.debian.org/en/bookworm/mingw-w64-x86-64-dev) on Debian 12. [GCC 10](https://packages.debian.org/en/bullseye/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.debian.org/en/bullseye/mingw-w64-x86-64-dev) on Debian 11.<br>
+\[1]: [GCC 13](https://packages.ubuntu.com/en/resolute/gcc-mingw-w64-base), [MinGW-w64 13](https://packages.ubuntu.com/en/resolute/mingw-w64-x86-64-dev) on Ubuntu 26.04. [GCC 13](https://packages.ubuntu.com/en/noble/gcc-mingw-w64-base), [MinGW-w64 11](https://packages.ubuntu.com/en/noble/mingw-w64-x86-64-dev) on Ubuntu 24.04. [GCC 10](https://packages.ubuntu.com/en/jammy/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.ubuntu.com/en/jammy/mingw-w64-x86-64-dev) on Ubuntu 22.04. [GCC 14](https://packages.debian.org/en/trixie/gcc-mingw-w64-base), [MinGW-w64 12](https://packages.debian.org/en/trixie/mingw-w64-x86-64-dev) on Debian 13. [GCC 12](https://packages.debian.org/en/bookworm/gcc-mingw-w64-base), [MinGW-w64 10](https://packages.debian.org/en/bookworm/mingw-w64-x86-64-dev) on Debian 12. [GCC 10](https://packages.debian.org/en/bullseye/gcc-mingw-w64-base), [MinGW-w64 8](https://packages.debian.org/en/bullseye/mingw-w64-x86-64-dev) on Debian 11.<br>
 
 On Windows host, GitHub-provided Windows runners support cross-compile for other architectures or environments, so this action just runs `rustup target add` and/or sets some environment variables.
 
@@ -514,9 +514,9 @@ You can select/pin the version by using `wine` input option, or `@` syntax in `r
 
 | target | host | runner | note |
 | ------ | ---- | ------ | ---- |
-| [`aarch64-pc-windows-gnullvm`](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html) | Windows (aarch64 only), Ubuntu (22.04, 24.04) | native (on Windows) / wine (otherwise) | |
-| [`i686-pc-windows-gnullvm`](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html) | Ubuntu (22.04, 24.04) | wine | |
-| [`x86_64-pc-windows-gnullvm`](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html) | Windows (x86_64 only), Ubuntu (22.04, 24.04) | native (on Windows) / wine (otherwise) | |
+| [`aarch64-pc-windows-gnullvm`](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html) | Windows (aarch64 only), Ubuntu (22.04, 24.04, 26.04) | native (on Windows) / wine (otherwise) | |
+| [`i686-pc-windows-gnullvm`](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html) | Ubuntu (22.04, 24.04, 26.04) | wine | |
+| [`x86_64-pc-windows-gnullvm`](https://doc.rust-lang.org/rustc/platform-support/windows-gnullvm.html) | Windows (x86_64 only), Ubuntu (22.04, 24.04, 26.04) | native (on Windows) / wine (otherwise) | |
 
 For the `wine` runner for {i686,x86_64}-pc-windows-gnullvm, see ["wine runner" section for windows-gnu targets](#wine-runner).
 

@@ -48,89 +48,89 @@ jobs:
           # Linux (GNU)
           # rustup target list | grep -F -e '-linux-gnu'
           # rustc --print target-list | grep -F -e '-linux-gnu'
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04-arm }
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # arm64
-          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm, package: libc6-dbg } # arm64
-          # - { target: aarch64-unknown-linux-gnu_ilp32, os: ubuntu-22.04 } # tier3
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-24.04-arm }
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-26.04, package: libc6-dbg } # arm64
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-26.04-arm, package: libc6-dbg } # arm64
           # - { target: aarch64-unknown-linux-gnu_ilp32, os: ubuntu-24.04 } # tier3
-          - { target: aarch64_be-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          # - { target: aarch64-unknown-linux-gnu_ilp32, os: ubuntu-26.04 } # tier3
           - { target: aarch64_be-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          # - { target: aarch64_be-unknown-linux-gnu_ilp32, os: ubuntu-22.04 } # tier3
+          - { target: aarch64_be-unknown-linux-gnu, os: ubuntu-26.04 } # tier3
           # - { target: aarch64_be-unknown-linux-gnu_ilp32, os: ubuntu-24.04 } # tier3
-          - { target: arm-unknown-linux-gnueabi, os: ubuntu-22.04 }
+          # - { target: aarch64_be-unknown-linux-gnu_ilp32, os: ubuntu-26.04 } # tier3
           - { target: arm-unknown-linux-gnueabi, os: ubuntu-24.04 }
-          # - { target: arm-unknown-linux-gnueabihf, os: ubuntu-22.04 } # supported in rust-cross-toolchain but not ported to this action
+          - { target: arm-unknown-linux-gnueabi, os: ubuntu-26.04 }
           # - { target: arm-unknown-linux-gnueabihf, os: ubuntu-24.04 } # supported in rust-cross-toolchain but not ported to this action
-          - { target: armeb-unknown-linux-gnueabi, os: ubuntu-22.04 } # tier3
+          # - { target: arm-unknown-linux-gnueabihf, os: ubuntu-26.04 } # supported in rust-cross-toolchain but not ported to this action
           # - { target: armeb-unknown-linux-gnueabi, os: ubuntu-24.04 } # tier3, Segmentation fault on ubuntu 24.04: https://github.com/taiki-e/setup-cross-toolchain-action/issues/1
-          # - { target: armv4t-unknown-linux-gnueabi, os: ubuntu-22.04 } # tier3
+          # - { target: armeb-unknown-linux-gnueabi, os: ubuntu-26.04 } # tier3, Segmentation fault on ubuntu 26.04: https://github.com/taiki-e/setup-cross-toolchain-action/issues/1
           # - { target: armv4t-unknown-linux-gnueabi, os: ubuntu-24.04 } # tier3
-          - { target: armv5te-unknown-linux-gnueabi, os: ubuntu-22.04 }
+          # - { target: armv4t-unknown-linux-gnueabi, os: ubuntu-26.04 } # tier3
           - { target: armv5te-unknown-linux-gnueabi, os: ubuntu-24.04 }
-          - { target: armv7-unknown-linux-gnueabi, os: ubuntu-22.04 }
+          - { target: armv5te-unknown-linux-gnueabi, os: ubuntu-26.04 }
           - { target: armv7-unknown-linux-gnueabi, os: ubuntu-24.04 }
-          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04 }
-          # - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-22.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
-          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-24.04, package: libc6-dbg } # armhf
+          - { target: armv7-unknown-linux-gnueabi, os: ubuntu-26.04 }
+          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-24.04 } # armhf
           # - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-24.04-arm, package: libc6-dbg } # armhf, TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
-          - { target: csky-unknown-linux-gnuabiv2, os: ubuntu-22.04 } # tier3
+          - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-26.04, package: libc6-dbg } # armhf
+          # - { target: armv7-unknown-linux-gnueabihf, os: ubuntu-26.04-arm, package: libc6-dbg } # armhf, TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
           - { target: csky-unknown-linux-gnuabiv2, os: ubuntu-24.04 } # tier3
-          - { target: csky-unknown-linux-gnuabiv2hf, os: ubuntu-22.04 } # tier3
+          - { target: csky-unknown-linux-gnuabiv2, os: ubuntu-26.04 } # tier3
           - { target: csky-unknown-linux-gnuabiv2hf, os: ubuntu-24.04 } # tier3
-          - { target: i586-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: i586-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # i386
-          - { target: i686-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: i686-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # i386
-          - { target: loongarch64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: csky-unknown-linux-gnuabiv2hf, os: ubuntu-26.04 } # tier3
+          - { target: i586-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: i586-unknown-linux-gnu, os: ubuntu-26.04, package: libc6-dbg } # i386
+          - { target: i686-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: i686-unknown-linux-gnu, os: ubuntu-26.04, package: libc6-dbg } # i386
           - { target: loongarch64-unknown-linux-gnu, os: ubuntu-24.04 }
-          # - { target: m68k-unknown-linux-gnu, os: ubuntu-22.04 } # tier3, build fail: https://github.com/rust-lang/rust/issues/89498
+          - { target: loongarch64-unknown-linux-gnu, os: ubuntu-26.04 }
           # - { target: m68k-unknown-linux-gnu, os: ubuntu-24.04 } # tier3, build fail: https://github.com/rust-lang/rust/issues/89498
-          - { target: mips-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          # - { target: m68k-unknown-linux-gnu, os: ubuntu-26.04 } # tier3, build fail: https://github.com/rust-lang/rust/issues/89498
           - { target: mips-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          - { target: mips64-unknown-linux-gnuabi64, os: ubuntu-22.04 } # tier3
+          # - { target: mips-unknown-linux-gnu, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: mips64-unknown-linux-gnuabi64, os: ubuntu-24.04 } # tier3
-          - { target: mips64el-unknown-linux-gnuabi64, os: ubuntu-22.04 } # tier3
+          # - { target: mips64-unknown-linux-gnuabi64, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: mips64el-unknown-linux-gnuabi64, os: ubuntu-24.04 } # tier3
-          - { target: mipsel-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          # - { target: mips64el-unknown-linux-gnuabi64, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: mipsel-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          - { target: mipsisa32r6-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          # - { target: mipsel-unknown-linux-gnu, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: mipsisa32r6-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          - { target: mipsisa32r6el-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          # - { target: mipsisa32r6-unknown-linux-gnu, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: mipsisa32r6el-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          - { target: mipsisa64r6-unknown-linux-gnuabi64, os: ubuntu-22.04 } # tier3
+          # - { target: mipsisa32r6el-unknown-linux-gnu, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: mipsisa64r6-unknown-linux-gnuabi64, os: ubuntu-24.04 } # tier3
-          - { target: mipsisa64r6el-unknown-linux-gnuabi64, os: ubuntu-22.04 } # tier3
+          # - { target: mipsisa64r6-unknown-linux-gnuabi64, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: mipsisa64r6el-unknown-linux-gnuabi64, os: ubuntu-24.04 } # tier3
-          - { target: powerpc-unknown-linux-gnu, os: ubuntu-22.04 }
+          # - { target: mipsisa64r6el-unknown-linux-gnuabi64, os: ubuntu-26.04 } # tier3, gcc-mips* removed in ubuntu 26.04/Debian 14
           - { target: powerpc-unknown-linux-gnu, os: ubuntu-24.04 }
-          # - { target: powerpc-unknown-linux-gnuspe, os: ubuntu-22.04 } # tier3, fails to run test, and GCC 9 removed support for this target
+          - { target: powerpc-unknown-linux-gnu, os: ubuntu-26.04 }
           # - { target: powerpc-unknown-linux-gnuspe, os: ubuntu-24.04 } # tier3, fails to run test, and GCC 9 removed support for this target
-          - { target: powerpc64-unknown-linux-gnu, os: ubuntu-22.04 }
+          # - { target: powerpc-unknown-linux-gnuspe, os: ubuntu-26.04 } # tier3, fails to run test, and GCC 9 removed support for this target
           - { target: powerpc64-unknown-linux-gnu, os: ubuntu-24.04 }
-          - { target: powerpc64le-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: powerpc64le-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # ppc64el
-          - { target: riscv32gc-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          - { target: powerpc64-unknown-linux-gnu, os: ubuntu-26.04 }
+          - { target: powerpc64le-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: powerpc64le-unknown-linux-gnu, os: ubuntu-26.04, package: libc6-dbg } # ppc64el
           - { target: riscv32gc-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          - { target: riscv64a23-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: riscv32gc-unknown-linux-gnu, os: ubuntu-26.04 } # tier3
           - { target: riscv64a23-unknown-linux-gnu, os: ubuntu-24.04 }
-          - { target: riscv64gc-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: riscv64a23-unknown-linux-gnu, os: ubuntu-26.04 }
           # - { target: riscv64gc-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # riscv64, TODO: gcc version mismatch due to https://launchpad.net/ubuntu/+source/gcc-14/14.2.0-4ubuntu2~24.04.2/+build/34109216
-          - { target: s390x-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: s390x-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # s390x
-          - { target: sparc-unknown-linux-gnu, os: ubuntu-22.04 } # tier3
+          - { target: riscv64gc-unknown-linux-gnu, os: ubuntu-26.04 }
+          - { target: s390x-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: s390x-unknown-linux-gnu, os: ubuntu-26.04, package: libc6-dbg } # s390x
           - { target: sparc-unknown-linux-gnu, os: ubuntu-24.04 } # tier3
-          - { target: sparc64-unknown-linux-gnu, os: ubuntu-22.04 }
+          - { target: sparc-unknown-linux-gnu, os: ubuntu-26.04 } # tier3
           - { target: sparc64-unknown-linux-gnu, os: ubuntu-24.04 }
-          - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-22.04 }
-          # - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-22.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
+          - { target: sparc64-unknown-linux-gnu, os: ubuntu-26.04 }
           - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-24.04 }
           # - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-24.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
-          - { target: x86_64-unknown-linux-gnu, os: ubuntu-22.04 }
-          - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04, package: libc6-dbg } # amd64
-          - { target: host-tuple, os: ubuntu-24.04, package: libc6-dbg } # amd64
-          - { target: x86_64-unknown-linux-gnux32, os: ubuntu-22.04 }
+          - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-26.04 }
+          # - { target: thumbv7neon-unknown-linux-gnueabihf, os: ubuntu-26.04-arm } # TODO: https://github.com/taiki-e/setup-cross-toolchain-action/issues/53
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-24.04 }
+          - { target: x86_64-unknown-linux-gnu, os: ubuntu-26.04, package: libc6-dbg } # amd64
+          - { target: host-tuple, os: ubuntu-26.04, package: libc6-dbg } # amd64
           - { target: x86_64-unknown-linux-gnux32, os: ubuntu-24.04 }
+          - { target: x86_64-unknown-linux-gnux32, os: ubuntu-26.04 }
 
           # Linux (musl)
           # rustup target list | grep -F -e '-linux-musl'
@@ -271,21 +271,21 @@ jobs:
           - { target: x86_64-pc-windows-gnullvm, os: windows-latest }
           - { target: aarch64-pc-windows-gnullvm, os: windows-11-arm }
           # Linux host:
-          # - { target: i686-pc-windows-gnu, os: ubuntu-22.04 }
           # - { target: i686-pc-windows-gnu, os: ubuntu-24.04 }
-          - { target: x86_64-pc-windows-gnu, os: ubuntu-22.04 }
+          # - { target: i686-pc-windows-gnu, os: ubuntu-26.04 }
           - { target: x86_64-pc-windows-gnu, os: ubuntu-24.04 }
+          - { target: x86_64-pc-windows-gnu, os: ubuntu-26.04 }
           - { target: x86_64-pc-windows-gnu, os: ubuntu-24.04, runner: wine@9.22 }
           - { target: x86_64-pc-windows-gnu, os: ubuntu-24.04, wine: '10.0.0.0' }
-          - { target: x86_64-pc-windows-gnullvm, os: ubuntu-22.04 }
           - { target: x86_64-pc-windows-gnullvm, os: ubuntu-24.04 }
-          - { target: i686-pc-windows-gnullvm, os: ubuntu-22.04 }
+          - { target: x86_64-pc-windows-gnullvm, os: ubuntu-26.04 }
           - { target: i686-pc-windows-gnullvm, os: ubuntu-24.04 }
-          - { target: aarch64-pc-windows-gnullvm, os: ubuntu-22.04 }
-          # - { target: aarch64-pc-windows-gnullvm, os: ubuntu-22.04-arm } # TODO: docker pull hang
+          - { target: i686-pc-windows-gnullvm, os: ubuntu-26.04 }
           - { target: aarch64-pc-windows-gnullvm, os: ubuntu-24.04 }
           # - { target: aarch64-pc-windows-gnullvm, os: ubuntu-24.04-arm } # TODO: docker pull hang
-    runs-on: ${{ matrix.os || 'ubuntu-24.04' }}
+          - { target: aarch64-pc-windows-gnullvm, os: ubuntu-26.04 }
+          # - { target: aarch64-pc-windows-gnullvm, os: ubuntu-26.04-arm } # TODO: docker pull hang
+    runs-on: ${{ matrix.os || 'ubuntu-26.04' }}
     timeout-minutes: 60
     steps:
       - uses: taiki-e/checkout-action@7d1e50e93dc4fb3bba58f85018fadf77898aee8b # v1.4.2
