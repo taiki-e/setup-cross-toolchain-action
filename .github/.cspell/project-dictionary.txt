@@ -6,6 +6,7 @@ crabgrind
 cskyv
 CXXSTDLIB
 devtmpfs
+dumpmachine
 haswell
 hppa
 libclang

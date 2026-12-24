@@ -33,6 +33,16 @@ esac
 # TODO: Print glibc version
 uname -m
 case "${target}" in
+  *-android*)
+    cc="CC_${target_lower}"
+    ar="AR_${target_lower}"
+    bindgen_args="BINDGEN_EXTRA_CLANG_ARGS_${target_lower}"
+    cc_target=$("${!cc}" -dumpmachine)
+    bindgen_target=$(xargs "${!ar%/*}/clang" -dumpmachine <<<"${!bindgen_args}")
+    [[ "${bindgen_target}" == "${cc_target}" ]] || bail "bindgen targets ${bindgen_target}, expected ${cc_target}"
+    ;;
+esac
+case "${target}" in
   *-freebsd*) freebsd-version ;;
 esac
 case "${target}" in

@@ -324,9 +324,11 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 
 ### Android
 
-| Clang | C++ | test | host |
+| NDK | C++ | test | host |
 | ----- | --- | ---- | ---- |
-| 14 | ✓ (libc++) | ✓ | x86_64 Linux (glibc 2.17+) |
+| \[1] | ✓ (libc++) | ✓ | x86_64 Linux (glibc 2.17+) |
+
+\[1]: NDK r26d (Clang 17) on [Rust 1.82+](https://github.com/rust-lang/rust/pull/120593), otherwise NDK r25b (Clang 14)<br>
 
 **Note:** By making use of these targets you accept the [Android SDK License](https://developer.android.com/studio/terms)
 
@@ -347,12 +349,14 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 
 | API level | note |
 | --------- | ---- |
+| 34 | Rust 1.82+ \[1] |
 | 26-33 | \[1] |
+| 25 | Rust 1.82+ \[1] |
 | 22-24 | |
 | 21 | default on Rust [1.82+](https://github.com/rust-lang/rust/pull/120593) \[2] |
 | 19 | default on Rust pre-1.82 \[2] |
 
-\[1]: This action currently uses the API level 24 system image for runner, so `cargo test` and `cargo run` may not work when API level 26+ is specified.<br>
+\[1]: This action currently uses an API level 24 system image for the runner, so `cargo test` and `cargo run` may not work when API level 25+ is specified.<br>
 \[2]: For targets with a higher API level requirement, that API level becomes the default.<br>
 
 You can select/pin the API level by using `@` syntax in `target` option. For example:

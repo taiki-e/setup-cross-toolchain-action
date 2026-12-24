@@ -12,9 +12,13 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 - Support `wasm32-wasip3` on Linux with Wasmtime.
 
+- Use Android NDK r26d on Rust 1.82+ to align [upstream change](https://github.com/rust-lang/rust/pull/120593).
+
 - Update the default FreeBSD version on Rust 1.97+ to 14 to align [upstream change](https://github.com/rust-lang/rust/pull/156607).
 
 - Update the default NetBSD version on Rust 1.99+ to 10 to align [upstream change](https://github.com/rust-lang/rust/pull/158734).
+
+- Android toolchain installation no longer uses docker.
 
 ## [1.46.1] - 2026-12-17
 

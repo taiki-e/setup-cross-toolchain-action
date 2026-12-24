@@ -128,6 +128,12 @@ cleanup() {
 trap -- cleanup EXIT
 mkdir -- "${tmp}"
 
+download_and_checksum() {
+  local checksum="${1:?}"
+  shift
+  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 "$@"
+  sha256sum -c "${GITHUB_ACTION_PATH}/hashes/${checksum}.sha256" >/dev/null
+}
 install_apt_packages() {
   if [[ ${#apt_packages[@]} -gt 0 ]]; then
     if [[ -n "${dpkg_add_architecture}" ]]; then
@@ -319,18 +325,6 @@ EOF
     *) sysroot_dir="${toolchain_dir}/${target}" ;;
   esac
   case "${target}" in
-    *-android*)
-      if [[ -n "${api_level}" ]]; then
-        case "${target}" in
-          arm* | thumb*) cc_target=armv7a-linux-androideabi ;;
-          *) cc_target="${target}" ;;
-        esac
-        set_clang "${cc_target}${api_level}-"
-      else
-        set_clang "${target}-"
-      fi
-      set_llvm_binutils
-      ;;
     wasm32-wasi)
       # Do not use prefixed Clang for wasi due to rustc 1.68.0 bug: https://github.com/rust-lang/rust/pull/109156
       set_clang ''
@@ -349,6 +343,115 @@ EOF
       ;;
   esac
   printf '::endgroup::\n'
+}
+install_android_toolchain() {
+  [[ "${host_arch}" == x86_64 ]] || bail "the Android NDK requires an x86_64 Linux host"
+  if ! type -P curl >/dev/null; then
+    apt_packages+=(ca-certificates curl)
+  fi
+  if ! type -P unzip >/dev/null; then
+    apt_packages+=(unzip)
+  fi
+  if [[ "${runner}" != none ]] && ! type -P e2cp >/dev/null; then
+    apt_packages+=(e2tools)
+  fi
+  install_apt_packages
+  # NB: Sync default API level with readme.
+  local ndk_version
+  if [[ "${target}" == riscv64-linux-android ]]; then
+    ndk_version=r27d
+    api_level="${api_level:-35}"
+  elif [[ "${rustc_minor_version}" -ge 82 ]]; then
+    # https://github.com/rust-lang/rust/pull/120593
+    ndk_version=r26d
+    api_level="${api_level:-21}"
+  else
+    ndk_version=r25b
+    case "${target}" in
+      arm* | thumb* | i686-*) api_level="${api_level:-19}" ;;
+      *) api_level="${api_level:-21}" ;;
+    esac
+  fi
+  toolchain_dir="${runner_tmp}/${target}"
+  local file="android-ndk-${ndk_version}-linux.zip"
+  pushd -- "${tmp}" >/dev/null
+  download_and_checksum "android-ndk/${ndk_version}" \
+    -O "https://dl.google.com/android/repository/${file}"
+  unzip -q "${file}" "android-ndk-${ndk_version}/toolchains/llvm/prebuilt/linux-x86_64/*"
+  mv -- "android-ndk-${ndk_version}/toolchains/llvm/prebuilt/linux-x86_64" "${toolchain_dir}"
+  popd >/dev/null
+  sysroot_dir="${toolchain_dir}/sysroot"
+  case "${target}" in
+    arm* | thumb*) cc_target="armv7a-linux-androideabi${api_level}" ;;
+    *) cc_target="${target}${api_level}" ;;
+  esac
+  local tool
+  for tool in "${cc_target}-clang"{,++} clang clang++ llvm-{ar,ranlib,nm,strip,objcopy,objdump,readelf}; do
+    [[ -f "${toolchain_dir}/bin/${tool}" && -x "${toolchain_dir}/bin/${tool}" ]] || bail "Android NDK ${ndk_version} does not provide '${tool}' for '${target}'"
+  done
+  # CMake looks for these prefixed tools for Clang IPO.
+  for tool in llvm-ar llvm-ranlib; do
+    ln -s -- "${tool}" "${toolchain_dir}/bin/${cc_target}-${tool}"
+  done
+  export PATH="${toolchain_dir}/bin:${PATH}"
+  printf '%s\n' "${toolchain_dir}/bin" >>"${GITHUB_PATH}"
+  set_clang "${toolchain_dir}/bin/${cc_target}-"
+  set_llvm_binutils "${toolchain_dir}/bin/"
+  # https://dl.google.com/android/repository/sys-img/android/sys-img.xml
+  case "${runner}" in
+    none) ;;
+    *)
+      sudo mkdir -p -- /system/{bin,lib,lib64}
+      # /data may conflict with the existing directory.
+      data_dir="${runner_tmp}/data"
+      mkdir -p -- "${data_dir}"
+      lib_target="${target}"
+      prefix=''
+      img_api_level=24
+      case "${target}" in
+        aarch64*)
+          arch=arm64-v8a
+          prefix='64'
+          revision=r09
+          ;;
+        arm* | thumb*)
+          lib_target=arm-linux-androideabi
+          arch=armeabi-v7a
+          revision=r07
+          ;;
+        i686-*)
+          arch=x86
+          revision=r08
+          ;;
+        x86_64*)
+          arch=x86_64
+          prefix='64'
+          revision=r08
+          ;;
+        *) bail "unrecognized target '${target}'" ;;
+      esac
+      file="${arch}-${img_api_level}_${revision}.zip"
+      pushd -- "${tmp}" >/dev/null
+      # Note that due to the Android SDK license, rust-cross-toolchain cannot redistribute sys-img distributed by Google.
+      download_and_checksum "android-sys-img/${arch}-${img_api_level}_${revision}" \
+        -O "https://dl.google.com/android/repository/sys-img/android/${file}"
+      unzip -q "${file}" "${arch}/system.img"
+      for bin in "linker${prefix}" sh; do
+        sudo e2cp -p "${arch}/system.img:/bin/${bin}" "/system/bin/"
+      done
+      for lib in "${toolchain_dir}/sysroot/usr/lib/${lib_target}/${img_api_level}"/*.so; do
+        sudo e2cp -p "${arch}/system.img:/lib${prefix}/${lib##*/}" "/system/lib${prefix}/"
+      done
+      sudo cp -- "${toolchain_dir}/sysroot/usr/lib/${lib_target}/libc++_shared.so" "/system/lib${prefix}/"
+      popd >/dev/null
+      cat >>"${GITHUB_ENV}" <<EOF
+ANDROID_DATA=${data_dir}
+ANDROID_DNS_MODE=local
+ANDROID_ROOT=/system
+TMPDIR=/tmp
+EOF
+      ;;
+  esac
 }
 install_qemu() {
   if [[ -z "${host_arch}" ]]; then
@@ -405,9 +508,8 @@ install_qemu() {
       install_apt_packages
     fi
     pushd -- "${tmp}" >/dev/null
-    retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o qemu-user.tar.zst \
-      "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-user-${host_arch}-linux.tar.zst"
-    sha256sum -c "${GITHUB_ACTION_PATH}/hashes/qemu-user/${qemu_full_version}-${host_arch}.sha256" >/dev/null
+    download_and_checksum "qemu-user/${qemu_full_version}-${host_arch}" \
+      -o qemu-user.tar.zst "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-user-${host_arch}-linux.tar.zst"
     # tar xf on ubuntu 18.04 doesn't recognize tar.zstd.
     zstd -dc qemu-user.tar.zst | tar xf - "qemu-user/bin/qemu-${qemu_arch}"
     sudo mv -- "qemu-user/bin/qemu-${qemu_arch}" "${qemu_bin_dir}"/
@@ -437,9 +539,8 @@ install_qemu_system_x32() {
   local root="${tmp}/root"
   local qemu_full_version=11.2.0-patched.1
   pushd -- "${tmp}" >/dev/null
-  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o qemu-system.tar.zst \
-    "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-x86_64-linux.tar.zst"
-  sha256sum -c "${GITHUB_ACTION_PATH}/hashes/qemu-system/${qemu_full_version}-x86_64.sha256" >/dev/null
+  download_and_checksum "qemu-system/${qemu_full_version}-x86_64" \
+    -o qemu-system.tar.zst "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-x86_64-linux.tar.zst"
   zstd -dc qemu-system.tar.zst | tar xf - -C "${image_dir}" qemu/bin/qemu-system-x86_64 qemu/share/qemu
   popd >/dev/null
   x "${image_dir}/qemu/bin/qemu-system-x86_64" --version
@@ -869,88 +970,7 @@ EOF
       *-linux-uclibc*)
         install_rust_cross_toolchain
         ;;
-      *-android*)
-        # TODO: warn unsupported API levels.
-        if [[ -z "${api_level}" ]]; then
-          # NB: Sync default API level with readme.
-          if [[ "${target}" == riscv64* ]]; then
-            api_level=35
-          elif [[ "${rustc_minor_version}" -ge 82 ]]; then
-            # Rust 1.82 increased min API level of 32-bit targets to 21: https://github.com/rust-lang/rust/pull/120593
-            api_level=21
-          fi
-        fi
-        install_rust_cross_toolchain
-        # https://dl.google.com/android/repository/sys-img/android/sys-img.xml
-        case "${runner}" in
-          none) ;;
-          *)
-            if ! type -P curl >/dev/null; then
-              apt_packages+=(ca-certificates curl)
-            fi
-            if ! type -P unzip >/dev/null; then
-              apt_packages+=(unzip)
-            fi
-            if ! type -P e2cp >/dev/null; then
-              apt_packages+=(e2tools)
-            fi
-            install_apt_packages
-            sudo mkdir -p -- /system/{bin,lib,lib64}
-            # /data may conflict with the existing directory.
-            data_dir="${runner_tmp}/data"
-            mkdir -p -- "${data_dir}"
-            case "${target}" in
-              aarch64* | arm64*)
-                lib_target=aarch64-linux-android
-                arch=arm64-v8a
-                ;;
-              arm* | thumb*)
-                lib_target=arm-linux-androideabi
-                arch=armeabi-v7a
-                ;;
-              i686-*)
-                lib_target=i686-linux-android
-                arch=x86
-                ;;
-              x86_64*)
-                lib_target=x86_64-linux-android
-                arch=x86_64
-                ;;
-              *) bail "unrecognized target '${target}'" ;;
-            esac
-            img_api_level=24
-            case "${target}" in
-              aarch64* | arm* | thumb*) revision=r07 ;;
-              i686-* | x86_64*) revision=r08 ;;
-              *) bail "unrecognized target '${target}'" ;;
-            esac
-            file="${arch}-${img_api_level}_${revision}.zip"
-            prefix=''
-            case "${target}" in
-              x86_64* | aarch64* | arm64*) prefix='64' ;;
-            esac
-            pushd -- "${tmp}" >/dev/null
-            # Note that due to the Android SDK license, rust-cross-toolchain cannot redistribute sys-img distributed by Google.
-            retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -O \
-              "https://dl.google.com/android/repository/sys-img/android/${file}"
-            unzip -q "${file}" "${arch}/system.img"
-            for bin in "linker${prefix}" sh; do
-              sudo e2cp -p "${arch}/system.img:/bin/${bin}" "/system/bin/"
-            done
-            for lib in "${toolchain_dir}/sysroot/usr/lib/${lib_target}/${img_api_level}"/*.so; do
-              sudo e2cp -p "${arch}/system.img:/lib${prefix}/${lib##*/}" "/system/lib${prefix}/"
-            done
-            sudo cp -- "${toolchain_dir}/sysroot/usr/lib/${lib_target}/libc++_shared.so" "/system/lib${prefix}/"
-            popd >/dev/null
-            cat >>"${GITHUB_ENV}" <<EOF
-ANDROID_DATA=${data_dir}
-ANDROID_DNS_MODE=local
-ANDROID_ROOT=/system
-TMPDIR=/tmp
-EOF
-            ;;
-        esac
-        ;;
+      *-android*) install_android_toolchain ;;
       *-freebsd*)
         # TODO: warn unsupported versions.
         if [[ -z "${sys_version}" ]]; then
@@ -1150,7 +1170,11 @@ EOF
       # Older Bash versions keep nested double quotes in the replacement.
       bindgen_sysroot="'${sysroot_dir//\'/${escaped_quote}}'"
     fi
-    printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=--sysroot=%s\n' "${target_lower}" "${bindgen_sysroot}" >>"${GITHUB_ENV}"
+    local bindgen_args="--sysroot=${bindgen_sysroot}"
+    case "${target}" in
+      *-android*) bindgen_args+=" --target=${cc_target}" ;;
+    esac
+    printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=%s\n' "${target_lower}" "${bindgen_args}" >>"${GITHUB_ENV}"
   fi
 
   if [[ -n "${use_qemu_system}" ]]; then
@@ -1412,6 +1436,9 @@ case "${RUNNER_OS}" in
           native | none) ;;
           *) reject_runner_input_option ;;
         esac
+        ;;
+      riscv64-linux-android)
+        [[ "${runner}" == 'none' ]] || bail "no test runner for '${target}', use 'runner: none' for build-only jobs"
         ;;
       *-linux-* | *-android*)
         case "${runner}" in
