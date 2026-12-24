@@ -254,6 +254,7 @@ OBJDUMP=${prefix}objdump
 READELF=${prefix}readelf
 EOF
 }
+
 install_rust_cross_toolchain() {
   printf '::group::Install toolchain\n'
   rust_cross_toolchain_used=1
@@ -367,6 +368,27 @@ EOF
       ;;
   esac
   printf '::endgroup::\n'
+}
+install_linux_gnu_toolchain() {
+  # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh
+  case "${target}" in
+    # (tier3) Toolchains for aarch64_be-linux-gnu/armeb-linux-gnueabi/riscv32-linux-gnu is not available in APT.
+    # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh#L17
+    aarch64_be-unknown-linux-gnu | armeb-unknown-linux-gnueabi* | csky-unknown-linux-gnuabiv2 | csky-unknown-linux-gnuabiv2hf | riscv32gc-unknown-linux-gnu | loongarch64-unknown-linux-gnu)
+      reject_package_input_option
+      # https://github.com/taiki-e/rust-cross-toolchain/blob/92714d16741cf5328874c9e7a396ef5dc3ddf2b5/tools/build-docker.sh#L205
+      if [[ "${host_arch}" != x86_64 ]]; then
+        bail "${target} toolchain is only available on x86_64 Linux"
+      fi
+      install_rust_cross_toolchain
+      ;;
+    arm-unknown-linux-gnueabihf)
+      # (tier2) Ubuntu's gcc-arm-linux-gnueabihf is v7
+      # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh#L55
+      bail "target '${target}' not yet supported; consider using armv7-unknown-linux-gnueabihf for testing armhf or arm-unknown-linux-gnueabi for testing Armv6"
+      ;;
+    *) install_linux_gnu_apt_toolchain ;;
+  esac
 }
 install_linux_gnu_apt_toolchain() {
   local cc_target apt_target multilib='' dpkg_arch
@@ -489,6 +511,19 @@ EOF
       ;;
   esac
 }
+install_linux_musl_toolchain() {
+  # NB: Sync musl version with readme.
+  if [[ "${rustc_minor_version}" -ge 71 ]]; then
+    # Rust 1.71 increased version used for prebuilt artifacts to 1.2: https://github.com/rust-lang/rust/pull/107129
+    sys_version=1.2
+  else
+    case "${target}" in
+      hexagon-*) sys_version=1.2 ;;
+      *) sys_version=1.1 ;;
+    esac
+  fi
+  install_rust_cross_toolchain
+}
 install_android_toolchain() {
   [[ "${host_arch}" == x86_64 ]] || bail "the Android NDK requires an x86_64 Linux host"
   if ! type -P curl >/dev/null; then
@@ -596,6 +631,73 @@ ANDROID_ROOT=/system
 TMPDIR=/tmp
 EOF
       ;;
+  esac
+}
+install_freebsd_toolchain() {
+  # TODO: warn unsupported versions.
+  if [[ -z "${sys_version}" ]]; then
+    # FreeBSD have binary compatibility with previous releases.
+    # Therefore, the default is the minimum supported version.
+    # NB: Sync default version with readme.
+    if [[ "${rustc_minor_version}" -ge 97 ]]; then
+      # Rust 1.97 increased version used for prebuilt artifacts to 14: https://github.com/rust-lang/rust/pull/156607
+      sys_version=14
+    else
+      case "${target}" in
+        powerpc* | riscv64*) sys_version=13 ;;
+        *) sys_version=12 ;;
+      esac
+    fi
+  fi
+  install_rust_cross_toolchain
+  cc_target="${target/riscv64gc/riscv64}${sys_version}"
+}
+install_netbsd_toolchain() {
+  # TODO: warn unsupported versions.
+  if [[ -z "${sys_version}" ]]; then
+    # NetBSD have binary compatibility with previous releases.
+    # Therefore, the default is the minimum supported version.
+    # NB: Sync default version with readme.
+    if [[ "${target}" == riscv64* ]]; then
+      sys_version=11
+    elif [[ "${rustc_minor_version}" -ge 99 ]]; then
+      # Rust 1.99 increased version used for prebuilt artifacts to 10: https://github.com/rust-lang/rust/pull/158734
+      sys_version=10
+    elif [[ "${rustc_minor_version}" -ge 67 ]]; then
+      # Rust 1.67 increased version used for prebuilt artifacts to 9: https://github.com/rust-lang/rust/pull/103709
+      case "${target}" in
+        aarch64_be-*) sys_version=10 ;;
+        *) sys_version=9 ;;
+      esac
+    else
+      case "${target}" in
+        aarch64_be-*) sys_version=10 ;;
+        aarch64-*) sys_version=9 ;;
+        *) sys_version=8 ;;
+      esac
+    fi
+  fi
+  install_rust_cross_toolchain
+}
+install_wasi_toolchain() {
+  install_rust_cross_toolchain
+  # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh#L174
+  printf 'CXXSTDLIB=c++\n' >>"${GITHUB_ENV}"
+  case "${runner}" in
+    '' | wasmtime)
+      printf '%s\n' "CARGO_TARGET_${target_upper}_RUNNER=${target}-runner" >>"${GITHUB_ENV}"
+      x wasmtime --version
+      case "${target}" in
+        # wasm-component-ld writes p2/p3 components without the executable bit.
+        wasm32-wasip[2-3]) ;;
+        *)
+          runner_path="${toolchain_dir}/bin/${target}-runner"
+          register_binfmt wasmtime
+          ;;
+      esac
+      ;;
+    none) ;;
+    *) reject_runner_input_option ;;
   esac
 }
 install_windows_gnu_toolchain() {
@@ -722,6 +824,27 @@ EOF
       ;;
   esac
 }
+install_windows_gnullvm_toolchain() {
+  if [[ -z "${host_arch}" ]]; then
+    bail "unsupported runner.arch '${RUNNER_ARCH}'"
+  fi
+  # https://github.com/taiki-e/rust-cross-toolchain/blob/HEAD/docker/windows-gnullvm.Dockerfile
+  local toolchain_version=20240619
+  local ext=zip
+  local toolchain_host="${host_arch}"
+  pushd -- "${tmp}" >/dev/null
+  download_and_checksum "llvm-mingw/${toolchain_version}-${toolchain_host}" \
+    -o "llvm-mingw.${ext}" "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${toolchain_host}.${ext}"
+  popd >/dev/null
+  toolchain_dir="${runner_tmp}/llvm-mingw-${toolchain_version}-ucrt-${toolchain_host}"
+  local cc_target="${target%%-*}-w64-mingw32"
+  sysroot_dir="${toolchain_dir}/${cc_target}"
+  pushd -- "${runner_tmp}" >/dev/null
+  7z x "${tmp}/llvm-mingw.${ext}" -bso0 -bsp0
+  cygpath -w "${toolchain_dir}/bin" >>"${GITHUB_PATH}"
+  popd >/dev/null
+}
+
 install_qemu_user() {
   if [[ -z "${host_arch}" ]]; then
     bail "unsupported runner.arch '${RUNNER_ARCH}'"
@@ -1058,110 +1181,14 @@ setup_linux_host() {
     fi
   else
     case "${target}" in
-      *-linux-gnu*)
-        # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh
-        case "${target}" in
-          # (tier3) Toolchains for aarch64_be-linux-gnu/armeb-linux-gnueabi/riscv32-linux-gnu is not available in APT.
-          # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh#L17
-          aarch64_be-unknown-linux-gnu | armeb-unknown-linux-gnueabi* | csky-unknown-linux-gnuabiv2 | csky-unknown-linux-gnuabiv2hf | riscv32gc-unknown-linux-gnu | loongarch64-unknown-linux-gnu)
-            reject_package_input_option
-            install_rust_cross_toolchain
-            ;;
-          arm-unknown-linux-gnueabihf)
-            # (tier2) Ubuntu's gcc-arm-linux-gnueabihf is v7
-            # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh#L55
-            bail "target '${target}' not yet supported; consider using armv7-unknown-linux-gnueabihf for testing armhf or arm-unknown-linux-gnueabi for testing Armv6"
-            ;;
-          *) install_linux_gnu_apt_toolchain ;;
-        esac
-        ;;
-      *-linux-musl*)
-        # NB: Sync musl version with readme.
-        if [[ "${rustc_minor_version}" -ge 71 ]]; then
-          # Rust 1.71 increased version used for prebuilt artifacts to 1.2: https://github.com/rust-lang/rust/pull/107129
-          sys_version=1.2
-        else
-          case "${target}" in
-            hexagon-*) sys_version=1.2 ;;
-            *) sys_version=1.1 ;;
-          esac
-        fi
-        install_rust_cross_toolchain
-        ;;
-      *-linux-uclibc*)
-        install_rust_cross_toolchain
-        ;;
+      *-linux-gnu*) install_linux_gnu_toolchain ;;
+      *-linux-musl*) install_linux_musl_toolchain ;;
+      *-linux-uclibc*) install_rust_cross_toolchain ;;
       *-android*) install_android_toolchain ;;
-      *-freebsd*)
-        # TODO: warn unsupported versions.
-        if [[ -z "${sys_version}" ]]; then
-          # FreeBSD have binary compatibility with previous releases.
-          # Therefore, the default is the minimum supported version.
-          # NB: Sync default version with readme.
-          if [[ "${rustc_minor_version}" -ge 97 ]]; then
-            # Rust 1.97 increased version used for prebuilt artifacts to 14: https://github.com/rust-lang/rust/pull/156607
-            sys_version=14
-          else
-            case "${target}" in
-              powerpc* | riscv64*) sys_version=13 ;;
-              *) sys_version=12 ;;
-            esac
-          fi
-        fi
-        install_rust_cross_toolchain
-        cc_target="${target/riscv64gc/riscv64}${sys_version}"
-        ;;
-      *-netbsd*)
-        # TODO: warn unsupported versions.
-        if [[ -z "${sys_version}" ]]; then
-          # NetBSD have binary compatibility with previous releases.
-          # Therefore, the default is the minimum supported version.
-          # NB: Sync default version with readme.
-          if [[ "${target}" == riscv64* ]]; then
-            sys_version=11
-          elif [[ "${rustc_minor_version}" -ge 99 ]]; then
-            # Rust 1.99 increased version used for prebuilt artifacts to 10: https://github.com/rust-lang/rust/pull/158734
-            sys_version=10
-          elif [[ "${rustc_minor_version}" -ge 67 ]]; then
-            # Rust 1.67 increased version used for prebuilt artifacts to 9: https://github.com/rust-lang/rust/pull/103709
-            case "${target}" in
-              aarch64_be-*) sys_version=10 ;;
-              *) sys_version=9 ;;
-            esac
-          else
-            case "${target}" in
-              aarch64_be-*) sys_version=10 ;;
-              aarch64-*) sys_version=9 ;;
-              *) sys_version=8 ;;
-            esac
-          fi
-        fi
-        install_rust_cross_toolchain
-        ;;
-      *-illumos*)
-        install_rust_cross_toolchain
-        ;;
-      *-wasi*)
-        install_rust_cross_toolchain
-        # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh#L174
-        printf 'CXXSTDLIB=c++\n' >>"${GITHUB_ENV}"
-        case "${runner}" in
-          '' | wasmtime)
-            printf '%s\n' "CARGO_TARGET_${target_upper}_RUNNER=${target}-runner" >>"${GITHUB_ENV}"
-            x wasmtime --version
-            case "${target}" in
-              # wasm-component-ld writes p2/p3 components without the executable bit.
-              wasm32-wasip[2-3]) ;;
-              *)
-                runner_path="${toolchain_dir}/bin/${target}-runner"
-                register_binfmt wasmtime
-                ;;
-            esac
-            ;;
-          none) ;;
-          *) reject_runner_input_option ;;
-        esac
-        ;;
+      *-freebsd*) install_freebsd_toolchain ;;
+      *-netbsd*) install_netbsd_toolchain ;;
+      *-illumos*) install_rust_cross_toolchain ;;
+      *-wasi*) install_wasi_toolchain ;;
       *-windows-gnu*) install_windows_gnu_toolchain ;;
       *) bail "target '${target}' is not supported yet on Linux host" ;;
     esac
@@ -1391,9 +1418,6 @@ case "${RUNNER_OS}" in
     valgrind_version="${INPUT_VALGRIND:-"${default_valgrind_version}"}"
     case "${target}" in
       csky-unknown-linux-gnuabiv2 | csky-unknown-linux-gnuabiv2hf)
-        if [[ "${host_arch}" != x86_64 ]]; then
-          bail "C-SKY toolchain is only available on x86_64 Linux"
-        fi
         if [[ "${runner}" == 'qemu-user@'* ]] || [[ -n "${INPUT_QEMU}" ]]; then
           bail "specifying the QEMU version is not yet supported for C-SKY"
         fi
@@ -1480,8 +1504,8 @@ case "${RUNNER_OS}" in
           *) reject_runner_input_option ;;
         esac
         ;;
-      *-wasi*) ;;        # Checked in setup_linux_host
-      *-windows-gnu*) ;; # Checked in setup_linux_host
+      *-wasi*) ;;        # Checked later
+      *-windows-gnu*) ;; # Checked later
       *) bail "target '${target}' is not supported yet on Linux host" ;;
     esac
 
@@ -1510,19 +1534,7 @@ case "${RUNNER_OS}" in
       *) reject_runner_input_option ;;
     esac
     case "${target}" in
-      *-windows*-gnullvm)
-        if [[ -z "${host_arch}" ]]; then
-          bail "unsupported runner.arch '${RUNNER_ARCH}'"
-        fi
-        # https://github.com/taiki-e/rust-cross-toolchain/blob/HEAD/docker/windows-gnullvm.Dockerfile
-        toolchain_version=20240619
-        retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${tmp}"/llvm-mingw.zip \
-          "https://github.com/mstorsjo/llvm-mingw/releases/download/${toolchain_version}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}.zip"
-        pushd -- "${runner_tmp}" >/dev/null
-        7z x "${tmp}"/llvm-mingw.zip -bso0 -bsp0
-        popd >/dev/null
-        cygpath -w "${runner_tmp}/llvm-mingw-${toolchain_version}-ucrt-${host_arch}/bin" >>"${GITHUB_PATH}"
-        ;;
+      *-windows*-gnullvm*) install_windows_gnullvm_toolchain ;;
     esac
     ;;
   *) bail "unsupported runner.os '${RUNNER_OS}'" ;;
