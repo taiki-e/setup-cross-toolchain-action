@@ -794,6 +794,17 @@ install_qemu_user() {
   x "qemu-${qemu_arch}" --version
   printf '::endgroup::\n'
 }
+install_qemu_system() {
+  local image_dir="$1" qemu_arch="$2"
+  mkdir -p -- "${image_dir}"
+  local qemu_full_version=11.2.0-patched.1
+  pushd -- "${tmp}" >/dev/null
+  download_and_checksum "qemu-system/${qemu_full_version}-${host_arch}" \
+    -o qemu-system.tar.zst "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-${host_arch}-linux.tar.zst"
+  zstd -dc qemu-system.tar.zst | tar xf - -C "${image_dir}" "qemu/bin/qemu-system-${qemu_arch}" qemu/share/qemu
+  popd >/dev/null
+  x "${image_dir}/qemu/bin/qemu-system-${qemu_arch}" --version
+}
 install_qemu_system_x32() {
   printf '::group::Install QEMU and x32 runner\n'
   apt_packages+=(busybox-static cpio)
@@ -806,13 +817,7 @@ install_qemu_system_x32() {
   local image_dir="${runner_tmp}/qemu-system-x32"
   mkdir -p -- "${image_dir}/bin"
   local root="${tmp}/root"
-  local qemu_full_version=11.2.0-patched.1
-  pushd -- "${tmp}" >/dev/null
-  download_and_checksum "qemu-system/${qemu_full_version}-x86_64" \
-    -o qemu-system.tar.zst "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-x86_64-linux.tar.zst"
-  zstd -dc qemu-system.tar.zst | tar xf - -C "${image_dir}" qemu/bin/qemu-system-x86_64 qemu/share/qemu
-  popd >/dev/null
-  x "${image_dir}/qemu/bin/qemu-system-x86_64" --version
+  install_qemu_system "${image_dir}" x86_64
 
   retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${image_dir}/linux" \
     https://deb.debian.org/debian/dists/trixie/main/installer-amd64/20250803/images/netboot/debian-installer/amd64/linux
