@@ -114,7 +114,7 @@ fi
 target_lower="${target//-/_}"
 target_lower="${target_lower//./_}"
 target_upper=$(LC_ALL=C tr '[:lower:]' '[:upper:]' <<<"${target_lower}")
-rustup_targets=$(RUSTUP_TERM_COLOR=never rustup target list | cut -d' ' -f1)
+rustup_targets=$(RUSTUP_TERM_COLOR=never rustup target list)
 runner_tmp=$(mktemp -d "${RUNNER_TEMP:?}/setup-cross-toolchain-action.XXXXXXXXXX")
 tmp="${runner_tmp}/tmp"
 cleanup() {
@@ -127,6 +127,12 @@ cleanup() {
 }
 trap -- cleanup EXIT
 mkdir -- "${tmp}"
+
+build_std=''
+if ! grep -Fxq -e "${target}" -e "${target} (installed)" <<<"${rustup_targets}"; then
+  rustc --target "${target}" --print sysroot >/dev/null
+  build_std=1
+fi
 
 download_and_checksum() {
   local checksum="${1:?}"
@@ -1556,7 +1562,10 @@ case "${RUNNER_OS}" in
   *) bail "unsupported runner.os '${RUNNER_OS}'" ;;
 esac
 
-if grep -Fxq -- "${target}" <<<"${rustup_targets}"; then
+if [[ -n "${build_std}" ]]; then
+  g retry rustup component add rust-src
+  printf 'BUILD_STD=-Zbuild-std\n' >>"${GITHUB_ENV}"
+else
   if [[ "${target}" != "${host}" ]]; then
     g retry rustup target add "${target}"
   fi
@@ -1566,9 +1575,5 @@ if grep -Fxq -- "${target}" <<<"${rustup_targets}"; then
       printf 'DOCTEST_XCOMPILE=-Zdoctest-xcompile\n' >>"${GITHUB_ENV}"
     fi
   fi
-else
-  # for -Z build-std
-  g retry rustup component add rust-src
-  printf 'BUILD_STD=-Zbuild-std\n' >>"${GITHUB_ENV}"
 fi
 printf 'CARGO_BUILD_TARGET=%s\n' "${target}" >>"${GITHUB_ENV}"
