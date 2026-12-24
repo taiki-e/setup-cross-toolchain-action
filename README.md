@@ -25,6 +25,7 @@ GitHub Action for setup toolchains for cross compilation and cross testing for R
   - [Windows (MSVC)](#windows-msvc)
   - [macOS](#macos)
   - [Mac Catalyst](#mac-catalyst)
+  - [Requirements of "Supported targets"](#requirements-of-supported-targets)
 - [Security](#security)
 - [Compatibility](#compatibility)
 - [Related Projects](#related-projects)
@@ -300,7 +301,7 @@ See "valgrind-cross" job in [atomic-maybe-uninit's CI config](https://github.com
 | [`riscv64gc-unknown-linux-musl`](https://doc.rust-lang.org/rustc/platform-support/riscv64gc-unknown-linux-musl.html) | x86_64 Linux | qemu-user | |
 | `x86_64-unknown-linux-musl` | x86_64 Linux | native (default, x86_64 host only), qemu-user | |
 
-(Other linux-musl targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#linux-musl) may also work, although this action's CI has not tested them.)
+(Other `*-linux-musl*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#linux-musl) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu targets](#qemu-user-runner).
 
@@ -343,7 +344,7 @@ For the `qemu-user` runner, see ["qemu-user runner" section for linux-gnu target
 | [`thumbv7neon-linux-androideabi`](https://doc.rust-lang.org/rustc/platform-support/android.html) | [qemu-user](#qemu-user-runner) | |
 | [`x86_64-linux-android`](https://doc.rust-lang.org/rustc/platform-support/android.html) | native (default), [qemu-user](#qemu-user-runner) | API level 21+ |
 
-(Other android targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#linux-musl) may also work, although this action's CI has not tested them.)
+(Other `*-android*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#android) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 **Supported API levels:**
 
@@ -381,7 +382,7 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 | [`i686-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
 | [`x86_64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | |
 
-(Other FreeBSD targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#freebsd) may also work, although this action's CI has not tested them.)
+(Other `*-freebsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#freebsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 **Supported FreeBSD versions:**
 
@@ -416,7 +417,7 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 | [`aarch64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | tier3, NetBSD 9+ |
 | [`x86_64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | |
 
-(Other NetBSD targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#netbsd) may also work, although this action's CI has not tested them.)
+(Other `*-netbsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#netbsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 **Supported NetBSD versions:**
 
@@ -483,7 +484,7 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 On Windows host, GitHub-provided Windows runners support cross-compile for other architectures or environments, so this action just runs `rustup target add` and/or sets some environment variables.
 
-(Other Windows targets may also work, although this action's CI has not tested them.)
+(Other Windows targets may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 On Linux host, this action installs MinGW toolchain and Wine.
 
@@ -543,7 +544,7 @@ The `wine` runner for aarch64-pc-windows-gnullvm is AArch64 Wine running on qemu
 
 GitHub-hosted Windows runners support cross-compile for other MSVC targets, so this action just runs `rustup target add` and/or sets some environment variables.
 
-(Other Windows targets may also work, although this action's CI has not tested them.)
+(Other Windows targets may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 ### macOS
 
@@ -561,7 +562,7 @@ GitHub-hosted Windows runners support cross-compile for other MSVC targets, so t
 
 GitHub-hosted macOS runners support cross-compile for other Apple targets, so this action just runs `rustup target add` and/or sets some environment variables.
 
-(Other macOS targets may also work, although this action's CI has not tested them.)
+(Other macOS targets may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 ### Mac Catalyst
 
@@ -577,6 +578,10 @@ GitHub-hosted macOS runners support cross-compile for other Apple targets, so th
 | [`x86_64-apple-ios-macabi`](https://doc.rust-lang.org/rustc/platform-support/apple-ios-macabi.html) | native (x86_64 host only)) | |
 
 GitHub-hosted macOS runners support cross-compile for other Apple targets, so this action just runs `rustup target add` and/or sets some environment variables.
+
+### Requirements of "Supported targets"
+
+The requirement for a target to be documented as "Supported targets" is that the target can compile a simple Rust binary (with C & C++ dependencies, unless otherwise stated) using the toolchain installed using this action and that the compiled binary can actually be executed on at least one of a real machine, VM, or emulator.
 
 ## Security
 
