@@ -364,6 +364,104 @@ EOF
   esac
   printf '::endgroup::\n'
 }
+install_linux_gnu_apt_toolchain() {
+  case "${target}" in
+    arm*hf | thumb*hf) cc_target=arm-linux-gnueabihf ;;
+    arm* | thumb*) cc_target=arm-linux-gnueabi ;;
+    riscv*)
+      cc_target="${target/gc-unknown/}"
+      cc_target="${cc_target/a23-unknown/}"
+      ;;
+    sparc-*)
+      # Toolchain for sparc-linux-gnu is not available in APT,
+      # but we can use -m32 with sparc64-linux-gnu multilib.
+      reject_package_input_option
+      cc_target=sparc-linux-gnu
+      apt_target=sparc64-linux-gnu
+      multilib=1
+      ;;
+    *) cc_target="${target/-unknown/}" ;;
+  esac
+  apt_target="${apt_target:-"${cc_target/i586/i686}"}"
+  case "${target}" in
+    aarch64*ilp32 | arm64*ilp32) dpkg_arch=arm64ilp32 ;;
+    aarch64* | arm64*) dpkg_arch=arm64 ;;
+    alpha-*) dpkg_arch=alpha ;;
+    arc-*) dpkg_arch=arc ;;
+    arm*hf | thumb*hf) dpkg_arch=armhf ;;
+    arm* | thumb*) dpkg_arch=armel ;;
+    i?86-*) dpkg_arch=i386 ;;
+    ia64-*) dpkg_arch=ia64 ;;
+    hppa-*) dpkg_arch=hppa ;;
+    loongarch64*) dpkg_arch=loong64 ;;
+    m68k-*) dpkg_arch=m68k ;;
+    mips-*) dpkg_arch=mips ;;
+    mips64-*n32) dpkg_arch=mipsn32 ;;
+    mips64-*) dpkg_arch=mips64 ;;
+    mips64el-*n32) dpkg_arch=mipsn32el ;;
+    mips64el-*) dpkg_arch=mips64el ;;
+    mipsel-*) dpkg_arch=mipsel ;;
+    mipsisa32r6-*) dpkg_arch=mipsr6 ;;
+    mipsisa32r6el-*) dpkg_arch=mipsr6el ;;
+    mipsisa64r6-*n32) dpkg_arch=mipsn32r6 ;;
+    mipsisa64r6-*) dpkg_arch=mips64r6 ;;
+    mipsisa64r6el-*n32) dpkg_arch=mipsn32r6el ;;
+    mipsisa64r6el-*) dpkg_arch=mips64r6el ;;
+    powerpc-*spe) dpkg_arch=powerpcspe ;;
+    powerpc-*) dpkg_arch=powerpc ;;
+    powerpc64-*) dpkg_arch=ppc64 ;;
+    powerpc64le-*) dpkg_arch=ppc64el ;;
+    riscv32*) dpkg_arch=riscv32 ;;
+    riscv64*) dpkg_arch=riscv64 ;;
+    s390x*) dpkg_arch=s390x ;;
+    sh*) dpkg_arch=sh4 ;;
+    sparc-*) dpkg_arch=sparc ;;
+    sparc64-*) dpkg_arch=sparc64 ;;
+    x86_64*x32) dpkg_arch=x32 ;;
+    x86_64*) dpkg_arch=amd64 ;;
+  esac
+  if [[ ${#packages[@]} -gt 0 ]]; then
+    dpkg_add_architecture="${dpkg_arch}"
+    for package in "${packages[@]}"; do
+      apt_packages+=("${package}:${dpkg_arch}")
+    done
+  fi
+  if [[ -z "${use_qemu}" && "${host_arch}" == aarch64 ]]; then
+    case "${target}" in
+      arm* | thumb*)
+        if [[ ! -f "/usr/lib/${apt_target}/libstdc++.so.6" ]]; then
+          dpkg_add_architecture="${dpkg_arch}"
+          # TODO: can we reduce the setup time by providing an option to skip installing packages for C++?
+          # TODO: other lang?
+          apt_packages+=("libstdc++6:${dpkg_arch}")
+        fi
+        case "${target}" in
+          arm-* | armv6*)
+            # abi.cp15_barrier is set to 1 by default on AArch64 Linux.
+            # https://github.com/rust-lang/rust/issues/60605
+            sudo tee -- /proc/sys/abi/cp15_barrier <<<"2"
+            ;;
+        esac
+        ;;
+    esac
+  fi
+  if ! type -P "${apt_target}-g++" >/dev/null; then
+    # TODO: can we reduce the setup time by providing an option to skip installing packages for C++?
+    # TODO: other lang? https://packages.ubuntu.com/search?lang=en&suite=noble&arch=any&searchon=names&keywords=13-aarch64-linux-gnu
+    apt_packages+=("g++-${multilib:+multilib-}${apt_target/_/-}")
+  fi
+  # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh
+  sysroot_dir="/usr/${apt_target}"
+  case "${target}" in
+    sparc-*) set_gcc "${target}-" ;;
+    *) set_gcc "${apt_target}-" ;;
+  esac
+  set_gnu_binutils "${apt_target}-"
+  cat >>"${GITHUB_ENV}" <<EOF
+PKG_CONFIG_PATH=/usr/lib/${apt_target}/pkgconfig:${PKG_CONFIG_PATH:-}
+PKG_CONFIG_SYSROOT_DIR=${sysroot_dir}
+EOF
+}
 install_android_toolchain() {
   [[ "${host_arch}" == x86_64 ]] || bail "the Android NDK requires an x86_64 Linux host"
   if ! type -P curl >/dev/null; then
@@ -470,6 +568,130 @@ ANDROID_DNS_MODE=local
 ANDROID_ROOT=/system
 TMPDIR=/tmp
 EOF
+      ;;
+  esac
+}
+install_windows_gnu_toolchain() {
+  local arch="${target%%-*}"
+  case "${target}" in
+    *-gnullvm*) install_rust_cross_toolchain ;;
+    *)
+      apt_target="${arch}-w64-mingw32"
+      apt_packages+=("g++-mingw-w64-${arch/_/-}-posix")
+      sysroot_dir="/usr/${apt_target}"
+      set_gcc "${apt_target}-" '-posix'
+      set_gnu_binutils "${apt_target}-"
+      ;;
+  esac
+  case "${runner}" in
+    none) ;;
+    *)
+      printf '%s\n' "CARGO_TARGET_${target_upper}_RUNNER=${target}-runner" >>"${GITHUB_ENV}"
+      case "${target}" in
+        aarch64* | arm64*)
+          wine_root=/opt/wine-arm64
+          wine_exe="${wine_root}"/bin/wine
+          qemu_arch=aarch64
+          if [[ -n "${INPUT_WINE:-}" ]]; then
+            warn "specifying Wine version for AArch64 Windows is not yet supported"
+          fi
+          case "${runner}" in
+            '' | wine) ;;
+            wine@*) bail "specifying Wine version for AArch64 Windows is not yet supported" ;;
+            *) reject_runner_input_option ;;
+          esac
+          sudo cp -- "${wine_root}"/lib/ld-linux-aarch64.so.1 /lib/
+          qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
+          install_qemu
+          x "${wine_exe}" --version
+          wineboot="${wine_root}/bin/wineserver"
+          ;;
+        i686-* | x86_64*)
+          wine_exe=wine
+          # https://gitlab.winehq.org/wine/wine/-/wikis/Debian-Ubuntu
+          # https://gitlab.winehq.org/wine/wine/-/wikis/Wine-User's-Guide#wine-from-winehq
+          codename=$(grep -E '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2)
+          id=$(grep -E '^ID=' /etc/os-release | cut -d= -f2)
+          version_id=$(grep -E '^VERSION_ID=' /etc/os-release | cut -d= -f2)
+          version_id="${version_id//\"/}"
+          case "${runner}" in
+            '' | wine) wine_version="${INPUT_WINE:-"${default_wine_version}"}" ;;
+            wine@*) wine_version="${runner#*@}" ;;
+            *) reject_runner_input_option ;;
+          esac
+          case "${id}:${version_id}" in
+            ubuntu:1?.* | ubuntu:2[0-4].* | ubuntu:25.04 | debian:[0-9] | debian:1[0-3])
+              sudo dpkg --add-architecture i386
+              ;;
+          esac
+          if [[ "${codename}" == 'resolute' ]] && [[ "${wine_version}" == '10.0.0.0' ]]; then
+            apt_packages+=(wine wine64)
+          elif [[ "${codename}" =~ 'noble' ]] && [[ "${wine_version}" == '9.0.0.0' ]]; then
+            # winehq supports Ubuntu 24.04 but Wine 9.0.0 is not available in it
+            # https://dl.winehq.org/wine-builds/ubuntu/dists/noble/main/binary-amd64
+            apt_packages+=(wine wine32 wine64)
+          else
+            distro=$(grep -E '^ID=' /etc/os-release | cut -d= -f2)
+            sudo mkdir -pm755 -- /etc/apt/keyrings
+            if ! type -P curl >/dev/null; then
+              apt_packages+=(ca-certificates curl)
+              install_apt_packages
+            fi
+            retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 https://dl.winehq.org/wine-builds/winehq.key \
+              | sudo tee -- /etc/apt/keyrings/winehq-archive.key >/dev/null
+            retry curl --proto '=https' --tlsv1.2 -fsSLR --retry 10 \
+              "https://dl.winehq.org/wine-builds/${distro}/dists/${codename}/winehq-${codename}.sources" \
+              | sudo tee -- "/etc/apt/sources.list.d/winehq-${codename}.sources" >/dev/null
+            if [[ "${wine_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+              wine_branch=stable
+            elif [[ "${wine_version}" =~ ^[0-9]+\.[0-9]+$ ]]; then
+              wine_branch=devel
+            else
+              bail "unrecognized Wine version '${wine_version}'"
+            fi
+            # The suffix is 1 in most cases, rarely 2.
+            # https://dl.winehq.org/wine-builds/ubuntu/dists/noble/main/binary-amd64
+            # https://dl.winehq.org/wine-builds/ubuntu/dists/jammy/main/binary-amd64
+            # https://dl.winehq.org/wine-builds/ubuntu/dists/focal/main/binary-amd64
+            wine_build_suffix=1
+            apt_packages+=(
+              "winehq-${wine_branch}=${wine_version}~${codename}-${wine_build_suffix}"
+              "wine-${wine_branch}=${wine_version}~${codename}-${wine_build_suffix}"
+              "wine-${wine_branch}-amd64=${wine_version}~${codename}-${wine_build_suffix}"
+              "wine-${wine_branch}-i386=${wine_version}~${codename}-${wine_build_suffix}"
+              "wine-${wine_branch}-dev=${wine_version}~${codename}-${wine_build_suffix}"
+            )
+          fi
+          install_apt_packages
+          x wine --version
+          wineboot=wineboot
+          ;;
+        *) bail "internal error: unrecognized target '${target}'" ;;
+      esac
+      case "${target}" in
+        *-gnullvm*) winepath="${toolchain_dir}/${target}/bin" ;;
+        *)
+          gcc_lib=$(basename -- "$(ls -d -- "/usr/lib/gcc/${apt_target}"/*posix)")
+          winepath="/usr/lib/gcc/${apt_target}/${gcc_lib};/usr/${apt_target}/lib"
+          ;;
+      esac
+      mkdir -p -- "${runner_tmp}/home/.wine" "${runner_tmp}/bin"
+      if ! HOME="${runner_tmp}/home" WINEPREFIX="${runner_tmp}/home/.wine" "${wineboot}" >"${tmp}/wineboot.log" 2>&1; then
+        cat -- "${tmp}/wineboot.log" >&2
+        bail "failed to initialize Wine"
+      fi
+      runner_path="${runner_tmp}/bin/${target}-runner"
+      cat >"${runner_path}" <<EOF
+#!/bin/sh
+set -eu
+HOME=\$(CDPATH='' cd -P -- "\$(dirname -- "\$0")/../home" && pwd)
+export HOME WINEPREFIX="\${HOME}/.wine"
+export WINEPATH="${winepath};\${WINEPATH:-}"
+exec ${wine_exe} "\$@"
+EOF
+      chmod +x "${runner_path}"
+      printf '%s\n' "${runner_tmp}/bin" >>"${GITHUB_PATH}"
+      register_binfmt wine
       ;;
   esac
 }
@@ -874,104 +1096,7 @@ setup_linux_host() {
             # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.sh#L55
             bail "target '${target}' not yet supported; consider using armv7-unknown-linux-gnueabihf for testing armhf or arm-unknown-linux-gnueabi for testing Armv6"
             ;;
-          *)
-            case "${target}" in
-              arm*hf | thumb*hf) cc_target=arm-linux-gnueabihf ;;
-              arm* | thumb*) cc_target=arm-linux-gnueabi ;;
-              riscv*)
-                cc_target="${target/gc-unknown/}"
-                cc_target="${cc_target/a23-unknown/}"
-                ;;
-              sparc-*)
-                # Toolchain for sparc-linux-gnu is not available in APT,
-                # but we can use -m32 with sparc64-linux-gnu multilib.
-                reject_package_input_option
-                cc_target=sparc-linux-gnu
-                apt_target=sparc64-linux-gnu
-                multilib=1
-                ;;
-              *) cc_target="${target/-unknown/}" ;;
-            esac
-            apt_target="${apt_target:-"${cc_target/i586/i686}"}"
-            case "${target}" in
-              aarch64*ilp32 | arm64*ilp32) dpkg_arch=arm64ilp32 ;;
-              aarch64* | arm64*) dpkg_arch=arm64 ;;
-              alpha-*) dpkg_arch=alpha ;;
-              arc-*) dpkg_arch=arc ;;
-              arm*hf | thumb*hf) dpkg_arch=armhf ;;
-              arm* | thumb*) dpkg_arch=armel ;;
-              i?86-*) dpkg_arch=i386 ;;
-              ia64-*) dpkg_arch=ia64 ;;
-              hppa-*) dpkg_arch=hppa ;;
-              loongarch64*) dpkg_arch=loong64 ;;
-              m68k-*) dpkg_arch=m68k ;;
-              mips-*) dpkg_arch=mips ;;
-              mips64-*n32) dpkg_arch=mipsn32 ;;
-              mips64-*) dpkg_arch=mips64 ;;
-              mips64el-*n32) dpkg_arch=mipsn32el ;;
-              mips64el-*) dpkg_arch=mips64el ;;
-              mipsel-*) dpkg_arch=mipsel ;;
-              mipsisa32r6-*) dpkg_arch=mipsr6 ;;
-              mipsisa32r6el-*) dpkg_arch=mipsr6el ;;
-              mipsisa64r6-*n32) dpkg_arch=mipsn32r6 ;;
-              mipsisa64r6-*) dpkg_arch=mips64r6 ;;
-              mipsisa64r6el-*n32) dpkg_arch=mipsn32r6el ;;
-              mipsisa64r6el-*) dpkg_arch=mips64r6el ;;
-              powerpc-*spe) dpkg_arch=powerpcspe ;;
-              powerpc-*) dpkg_arch=powerpc ;;
-              powerpc64-*) dpkg_arch=ppc64 ;;
-              powerpc64le-*) dpkg_arch=ppc64el ;;
-              riscv32*) dpkg_arch=riscv32 ;;
-              riscv64*) dpkg_arch=riscv64 ;;
-              s390x*) dpkg_arch=s390x ;;
-              sh*) dpkg_arch=sh4 ;;
-              sparc-*) dpkg_arch=sparc ;;
-              sparc64-*) dpkg_arch=sparc64 ;;
-              x86_64*x32) dpkg_arch=x32 ;;
-              x86_64*) dpkg_arch=amd64 ;;
-            esac
-            if [[ ${#packages[@]} -gt 0 ]]; then
-              dpkg_add_architecture="${dpkg_arch}"
-              for package in "${packages[@]}"; do
-                apt_packages+=("${package}:${dpkg_arch}")
-              done
-            fi
-            if [[ -z "${use_qemu}" && "${host_arch}" == aarch64 ]]; then
-              case "${target}" in
-                arm* | thumb*)
-                  if [[ ! -f "/usr/lib/${apt_target}/libstdc++.so.6" ]]; then
-                    dpkg_add_architecture="${dpkg_arch}"
-                    # TODO: can we reduce the setup time by providing an option to skip installing packages for C++?
-                    # TODO: other lang?
-                    apt_packages+=("libstdc++6:${dpkg_arch}")
-                  fi
-                  case "${target}" in
-                    arm-* | armv6*)
-                      # abi.cp15_barrier is set to 1 by default on AArch64 Linux.
-                      # https://github.com/rust-lang/rust/issues/60605
-                      sudo tee -- /proc/sys/abi/cp15_barrier <<<"2"
-                      ;;
-                  esac
-                  ;;
-              esac
-            fi
-            if ! type -P "${apt_target}-g++" >/dev/null; then
-              # TODO: can we reduce the setup time by providing an option to skip installing packages for C++?
-              # TODO: other lang? https://packages.ubuntu.com/search?lang=en&suite=noble&arch=any&searchon=names&keywords=13-aarch64-linux-gnu
-              apt_packages+=("g++-${multilib:+multilib-}${apt_target/_/-}")
-            fi
-            # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh
-            sysroot_dir="/usr/${apt_target}"
-            case "${target}" in
-              sparc-*) set_gcc "${target}-" ;;
-              *) set_gcc "${apt_target}-" ;;
-            esac
-            set_gnu_binutils "${apt_target}-"
-            cat >>"${GITHUB_ENV}" <<EOF
-PKG_CONFIG_PATH=/usr/lib/${apt_target}/pkgconfig:${PKG_CONFIG_PATH:-}
-PKG_CONFIG_SYSROOT_DIR=${sysroot_dir}
-EOF
-            ;;
+          *) install_linux_gnu_apt_toolchain ;;
         esac
         ;;
       *-linux-musl*)
@@ -1055,130 +1180,7 @@ EOF
           *) reject_runner_input_option ;;
         esac
         ;;
-      *-windows-gnu*)
-        arch="${target%%-*}"
-        case "${target}" in
-          *-gnullvm*) install_rust_cross_toolchain ;;
-          *)
-            apt_target="${arch}-w64-mingw32"
-            apt_packages+=("g++-mingw-w64-${arch/_/-}-posix")
-            sysroot_dir="/usr/${apt_target}"
-            set_gcc "${apt_target}-" '-posix'
-            set_gnu_binutils "${apt_target}-"
-            ;;
-        esac
-        case "${runner}" in
-          none) ;;
-          *)
-            printf '%s\n' "CARGO_TARGET_${target_upper}_RUNNER=${target}-runner" >>"${GITHUB_ENV}"
-            case "${target}" in
-              aarch64* | arm64*)
-                wine_root=/opt/wine-arm64
-                wine_exe="${wine_root}"/bin/wine
-                qemu_arch=aarch64
-                if [[ -n "${INPUT_WINE:-}" ]]; then
-                  warn "specifying Wine version for AArch64 Windows is not yet supported"
-                fi
-                case "${runner}" in
-                  '' | wine) ;;
-                  wine@*) bail "specifying Wine version for AArch64 Windows is not yet supported" ;;
-                  *) reject_runner_input_option ;;
-                esac
-                sudo cp -- "${wine_root}"/lib/ld-linux-aarch64.so.1 /lib/
-                qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
-                install_qemu
-                x "${wine_exe}" --version
-                wineboot="${wine_root}/bin/wineserver"
-                ;;
-              i686-* | x86_64*)
-                wine_exe=wine
-                # https://gitlab.winehq.org/wine/wine/-/wikis/Debian-Ubuntu
-                # https://gitlab.winehq.org/wine/wine/-/wikis/Wine-User's-Guide#wine-from-winehq
-                codename=$(grep -E '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2)
-                id=$(grep -E '^ID=' /etc/os-release | cut -d= -f2)
-                version_id=$(grep -E '^VERSION_ID=' /etc/os-release | cut -d= -f2)
-                version_id="${version_id//\"/}"
-                case "${runner}" in
-                  '' | wine) wine_version="${INPUT_WINE:-"${default_wine_version}"}" ;;
-                  wine@*) wine_version="${runner#*@}" ;;
-                  *) reject_runner_input_option ;;
-                esac
-                case "${id}:${version_id}" in
-                  ubuntu:1?.* | ubuntu:2[0-4].* | ubuntu:25.04 | debian:[0-9] | debian:1[0-3])
-                    sudo dpkg --add-architecture i386
-                    ;;
-                esac
-                if [[ "${codename}" == 'resolute' ]] && [[ "${wine_version}" == '10.0.0.0' ]]; then
-                  apt_packages+=(wine wine64)
-                elif [[ "${codename}" =~ 'noble' ]] && [[ "${wine_version}" == '9.0.0.0' ]]; then
-                  # winehq supports Ubuntu 24.04 but Wine 9.0.0 is not available in it
-                  # https://dl.winehq.org/wine-builds/ubuntu/dists/noble/main/binary-amd64
-                  apt_packages+=(wine wine32 wine64)
-                else
-                  distro=$(grep -E '^ID=' /etc/os-release | cut -d= -f2)
-                  sudo mkdir -pm755 -- /etc/apt/keyrings
-                  if ! type -P curl >/dev/null; then
-                    apt_packages+=(ca-certificates curl)
-                    install_apt_packages
-                  fi
-                  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 https://dl.winehq.org/wine-builds/winehq.key \
-                    | sudo tee -- /etc/apt/keyrings/winehq-archive.key >/dev/null
-                  retry curl --proto '=https' --tlsv1.2 -fsSLR --retry 10 \
-                    "https://dl.winehq.org/wine-builds/${distro}/dists/${codename}/winehq-${codename}.sources" \
-                    | sudo tee -- "/etc/apt/sources.list.d/winehq-${codename}.sources" >/dev/null
-                  if [[ "${wine_version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
-                    wine_branch=stable
-                  elif [[ "${wine_version}" =~ ^[0-9]+\.[0-9]+$ ]]; then
-                    wine_branch=devel
-                  else
-                    bail "unrecognized Wine version '${wine_version}'"
-                  fi
-                  # The suffix is 1 in most cases, rarely 2.
-                  # https://dl.winehq.org/wine-builds/ubuntu/dists/noble/main/binary-amd64
-                  # https://dl.winehq.org/wine-builds/ubuntu/dists/jammy/main/binary-amd64
-                  # https://dl.winehq.org/wine-builds/ubuntu/dists/focal/main/binary-amd64
-                  wine_build_suffix=1
-                  apt_packages+=(
-                    "winehq-${wine_branch}=${wine_version}~${codename}-${wine_build_suffix}"
-                    "wine-${wine_branch}=${wine_version}~${codename}-${wine_build_suffix}"
-                    "wine-${wine_branch}-amd64=${wine_version}~${codename}-${wine_build_suffix}"
-                    "wine-${wine_branch}-i386=${wine_version}~${codename}-${wine_build_suffix}"
-                    "wine-${wine_branch}-dev=${wine_version}~${codename}-${wine_build_suffix}"
-                  )
-                fi
-                install_apt_packages
-                x wine --version
-                wineboot=wineboot
-                ;;
-              *) bail "internal error: unrecognized target '${target}'" ;;
-            esac
-            case "${target}" in
-              *-gnullvm*) winepath="${toolchain_dir}/${target}/bin" ;;
-              *)
-                gcc_lib=$(basename -- "$(ls -d -- "/usr/lib/gcc/${apt_target}"/*posix)")
-                winepath="/usr/lib/gcc/${apt_target}/${gcc_lib};/usr/${apt_target}/lib"
-                ;;
-            esac
-            mkdir -p -- "${runner_tmp}/home/.wine" "${runner_tmp}/bin"
-            if ! HOME="${runner_tmp}/home" WINEPREFIX="${runner_tmp}/home/.wine" "${wineboot}" >"${tmp}/wineboot.log" 2>&1; then
-              cat -- "${tmp}/wineboot.log" >&2
-              bail "failed to initialize Wine"
-            fi
-            runner_path="${runner_tmp}/bin/${target}-runner"
-            cat >"${runner_path}" <<EOF
-#!/bin/sh
-set -eu
-HOME=\$(CDPATH='' cd -P -- "\$(dirname -- "\$0")/../home" && pwd)
-export HOME WINEPREFIX="\${HOME}/.wine"
-export WINEPATH="${winepath};\${WINEPATH:-}"
-exec ${wine_exe} "\$@"
-EOF
-            chmod +x "${runner_path}"
-            printf '%s\n' "${runner_tmp}/bin" >>"${GITHUB_PATH}"
-            register_binfmt wine
-            ;;
-        esac
-        ;;
+      *-windows-gnu*) install_windows_gnu_toolchain ;;
       *) bail "target '${target}' is not supported yet on Linux host" ;;
     esac
   fi
