@@ -150,7 +150,7 @@ install_apt_packages() {
           *)
             if grep -Fxq 'ID=ubuntu' /etc/os-release; then
               # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
-              sudo tee -a -- /etc/apt/apt-mirrors.txt <<EOF
+              sudo tee -a -- /etc/apt/apt-mirrors.txt <<'EOF'
 http://ports.ubuntu.com/ubuntu-ports/	priority:10
 EOF
             fi
@@ -805,96 +805,40 @@ install_qemu_system() {
   popd >/dev/null
   x "${image_dir}/qemu/bin/qemu-system-${qemu_arch}" --version
 }
-install_qemu_system_x32() {
-  printf '::group::Install QEMU and x32 runner\n'
-  apt_packages+=(busybox-static cpio)
-  install_apt_packages
+enable_kvm() {
   # https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/
   sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
   sudo udevadm control --reload-rules
   sudo udevadm trigger --name-match=kvm
-
-  local image_dir="${runner_tmp}/qemu-system-x32"
+}
+install_qemu_system_x32() {
+  printf '::group::Install %s runner\n' "${target}"
+  apt_packages+=(busybox-static cpio)
+  install_apt_packages
+  enable_kvm
+  local image_dir="${runner_tmp}/${target}-runner"
   mkdir -p -- "${image_dir}/bin"
   local root="${tmp}/root"
   install_qemu_system "${image_dir}" x86_64
 
-  retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${image_dir}/linux" \
-    https://deb.debian.org/debian/dists/trixie/main/installer-amd64/20250803/images/netboot/debian-installer/amd64/linux
-  sha256sum -c - >/dev/null <<<"123e30d376f800b70848505a1193d0fce03359052677ed4e068eb60231a4bb02 *${image_dir}/linux"
+  pushd -- "${image_dir}" >/dev/null
+  download_and_checksum "x32/linux" \
+    -O https://deb.debian.org/debian/dists/trixie/main/installer-amd64/20250803/images/netboot/debian-installer/amd64/linux
+  popd >/dev/null
 
   mkdir -p -- "${root}"/{bin,dev,libx32,proc,tmp}
   chmod 1777 "${root}/tmp"
   install -m 0755 -- "${sysroot_dir}"/lib/*.so.* "${root}/libx32/"
   install -m 0755 -- "$(type -P busybox)" "${root}/bin/busybox"
-  cat >"${root}/init" <<'EOF'
-#!/bin/busybox sh
-set -e
-/bin/busybox mount -t devtmpfs devtmpfs /dev
-exec </dev/console >/dev/console 2>&1
-/bin/busybox mount -t proc proc /proc
-export LD_LIBRARY_PATH=/libx32
-export CI=true GITHUB_ACTIONS=true RUST_BACKTRACE=1 RUST_TEST_THREADS=1
-
-# Return the program's exit status on a separate serial port from its output.
-/bin/busybox xargs -0 -s 2097152 /bin/busybox sh -c '/test "$@"; echo "$?" >/dev/ttyS1' sh </args
-/bin/busybox poweroff -f
-EOF
-  chmod +x "${root}/init"
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/x32/init.sh" "${root}/init"
   pushd -- "${root}" >/dev/null
   find . -print0 | cpio --quiet --null --create --format=newc --owner=0:0 | gzip -1 \
     >"${image_dir}/initrd.gz"
   popd >/dev/null
-  cat >"${image_dir}/bin/qemu-system-x32" <<'EOF'
-#!/usr/bin/env bash
-set -CeEuo pipefail
-IFS=$'\n\t'
-image_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd)
-tmp=$(mktemp -d "${image_dir}/run.XXXXXXXXXX")
-trap -- 'rm -rf -- "${tmp:?}"' EXIT
-install -m 0755 -- "$1" "${tmp}/test"
-shift
-if [[ $# -gt 0 ]]; then
-  printf '%s\0' "$@"
-fi >"${tmp}/args"
-
-# Linux accepts concatenated initramfs archives. Keep the base image read-only
-# so concurrent Cargo invocations can use the same runner.
-pushd -- "${tmp}" >/dev/null
-{
-  cat -- "${image_dir}/initrd.gz"
-  printf '%s\n' test args | cpio --quiet --create --format=newc --owner=0:0 | gzip -1
-} >"${tmp}/initrd.gz"
-popd >/dev/null
-
-timeout 6m "${image_dir}/qemu/bin/qemu-system-x86_64" \
-  -display none \
-  -monitor none \
-  -serial stdio \
-  -serial "file:${tmp}/status" \
-  -accel kvm \
-  -cpu host \
-  -m 6G \
-  -smp 2 \
-  -no-user-config \
-  -nic none \
-  -kernel "${image_dir}/linux" \
-  -initrd "${tmp}/initrd.gz" \
-  -append 'console=ttyS0 rdinit=/init syscall.x32=y random.trust_cpu=on panic=-1 quiet' \
-  -no-reboot
-
-# QEMU can exit successfully even if the guest panics before running the test.
-status=$(tr -d '\r' <"${tmp}/status")
-if [[ ! "${status}" =~ ^[0-9]{1,3}$ ]] || ((status > 255)); then
-  printf >&2 'error: x32 guest did not report a valid exit status\n'
-  exit 1
-fi
-exit "${status}"
-EOF
-  chmod +x "${image_dir}/bin/qemu-system-x32"
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/x32/runner.sh" "${image_dir}/bin/${target}-runner"
   # Cargo splits the runner on whitespace, including spaces in RUNNER_TEMP.
   printf '%s\n' "${image_dir}/bin" >>"${GITHUB_PATH}"
-  printf 'CARGO_TARGET_%s_RUNNER=qemu-system-x32\n' "${target_upper}" >>"${GITHUB_ENV}"
+  printf 'CARGO_TARGET_%s_RUNNER=%s-runner\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
   printf '::endgroup::\n'
 }
 # Refs: https://github.com/qemu/qemu/blob/v10.2.0/scripts/qemu-binfmt-conf.sh
