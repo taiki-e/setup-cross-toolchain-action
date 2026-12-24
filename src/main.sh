@@ -345,6 +345,10 @@ EOF
       set_clang "${toolchain_dir}/bin/${target}-"
       set_llvm_binutils "${llvm_bin}/"
       ;;
+    wasm32-wasip[2-3])
+      printf 'CC_%s=%s-clang\nCXX_%s=%s-clang++\n' "${target_lower}" "${target}" "${target_lower}" "${target}" >>"${GITHUB_ENV}"
+      set_llvm_binutils
+      ;;
     wasm32-wasi)
       # Do not use prefixed Clang for wasi due to rustc 1.68.0 bug: https://github.com/rust-lang/rust/pull/109156
       set_clang ''
@@ -1173,8 +1177,14 @@ setup_linux_host() {
           '' | wasmtime)
             printf '%s\n' "CARGO_TARGET_${target_upper}_RUNNER=${target}-runner" >>"${GITHUB_ENV}"
             x wasmtime --version
-            runner_path="${toolchain_dir}/bin/${target}-runner"
-            register_binfmt wasmtime
+            case "${target}" in
+              # wasm-component-ld writes p2/p3 components without the executable bit.
+              wasm32-wasip[2-3]) ;;
+              *)
+                runner_path="${toolchain_dir}/bin/${target}-runner"
+                register_binfmt wasmtime
+                ;;
+            esac
             ;;
           none) ;;
           *) reject_runner_input_option ;;
