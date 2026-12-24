@@ -310,7 +310,7 @@ install_rust_cross_toolchain() {
         flags=' -march=ck860v -mhard-float'
       fi
       sysroot_dir="${toolchain_dir}/${target}/libc${multilib}"
-      if [[ -n "${use_qemu}" ]]; then
+      if [[ -n "${use_qemu_user}" ]]; then
         # PIEs built with this SDK crash on startup under qemu-cskyv2.
         no_pie=-no-pie
         # Make the GCC runtime libraries visible under QEMU_LD_PREFIX.
@@ -431,7 +431,7 @@ install_linux_gnu_apt_toolchain() {
       apt_packages+=("${package}:${dpkg_arch}")
     done
   fi
-  if [[ -z "${use_qemu}" && "${host_arch}" == aarch64 ]]; then
+  if [[ -z "${use_qemu_user}" && "${host_arch}" == aarch64 ]]; then
     case "${target}" in
       arm* | thumb*)
         if [[ ! -f "/usr/lib/${apt_target}/libstdc++.so.6" ]]; then
@@ -629,7 +629,7 @@ install_windows_gnu_toolchain() {
           esac
           sudo cp -- "${wine_root}"/lib/ld-linux-aarch64.so.1 /lib/
           qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
-          install_qemu
+          install_qemu_user
           x "${wine_exe}" --version
           wineboot="${wine_root}/bin/wineserver"
           ;;
@@ -722,7 +722,7 @@ EOF
       ;;
   esac
 }
-install_qemu() {
+install_qemu_user() {
   if [[ -z "${host_arch}" ]]; then
     bail "unsupported runner.arch '${RUNNER_ARCH}'"
   fi
@@ -1234,7 +1234,7 @@ setup_linux_host() {
 
   if [[ -n "${use_qemu_system}" ]]; then
     install_qemu_system_x32
-  elif [[ -n "${use_qemu}" ]]; then
+  elif [[ -n "${use_qemu_user}" ]]; then
     # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh#L307
     # We usually set QEMU CPU to `max` (or CPU newer than the default if
     # `-cpu=max` is unavailable) to allow testing more CPU features.
@@ -1387,7 +1387,7 @@ setup_linux_host() {
         fi
         ;;
     esac
-    install_qemu
+    install_qemu_user
     runner_path="${qemu_bin_dir}/qemu-${qemu_arch}"
     register_binfmt qemu-user
   fi
@@ -1435,7 +1435,7 @@ case "${RUNNER_OS}" in
       *-linux-gnu*) ;;
       *) reject_package_input_option ;;
     esac
-    use_qemu=''
+    use_qemu_user=''
     use_qemu_system=''
     use_valgrind=''
     qemu_version="${INPUT_QEMU:-"${default_qemu_version}"}"
@@ -1450,7 +1450,7 @@ case "${RUNNER_OS}" in
         fi
         case "${runner}" in
           '' | qemu-user)
-            use_qemu=1
+            use_qemu_user=1
             qemu_version='9.0'
             ;;
           none) ;;
@@ -1486,7 +1486,7 @@ case "${RUNNER_OS}" in
                   case "${target}" in
                     # On x86 with SSE2, qemu-user is not used by default.
                     x86_64* | i686-*) ;;
-                    *) use_qemu=1 ;;
+                    *) use_qemu_user=1 ;;
                   esac
                   ;;
                 aarch64)
@@ -1494,10 +1494,10 @@ case "${RUNNER_OS}" in
                     aarch64-*) ;;
                     arm* | thumb*)
                       if ! grep -Eq 'CPU.*32-bit' < <(lscpu); then
-                        use_qemu=1
+                        use_qemu_user=1
                       fi
                       ;;
-                    *) use_qemu=1 ;;
+                    *) use_qemu_user=1 ;;
                   esac
                   ;;
                 *) bail "unsupported runner.arch '${RUNNER_ARCH}'" ;;
@@ -1505,9 +1505,9 @@ case "${RUNNER_OS}" in
             fi
             ;;
           native | none) ;;
-          qemu-user) use_qemu=1 ;;
+          qemu-user) use_qemu_user=1 ;;
           qemu-user@*)
-            use_qemu=1
+            use_qemu_user=1
             qemu_version="${runner#*@}"
             ;;
           valgrind)
