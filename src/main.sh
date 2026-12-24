@@ -369,6 +369,7 @@ EOF
   printf '::endgroup::\n'
 }
 install_linux_gnu_apt_toolchain() {
+  local cc_target apt_target multilib='' dpkg_arch
   case "${target}" in
     arm*hf | thumb*hf) cc_target=arm-linux-gnueabihf ;;
     arm* | thumb*) cc_target=arm-linux-gnueabi ;;
@@ -449,7 +450,7 @@ install_linux_gnu_apt_toolchain() {
         ;;
     esac
   fi
-  if ! type -P "${apt_target}-g++" >/dev/null; then
+  if [[ -n "${multilib:-}" ]] || ! type -P "${apt_target}-g++" >/dev/null; then
     # TODO: can we reduce the setup time by providing an option to skip installing packages for C++?
     # TODO: other lang? https://packages.ubuntu.com/search?lang=en&suite=noble&arch=any&searchon=names&keywords=13-aarch64-linux-gnu
     apt_packages+=("g++-${multilib:+multilib-}${apt_target/_/-}")
@@ -461,10 +462,32 @@ install_linux_gnu_apt_toolchain() {
     *) set_gcc "${apt_target}-" ;;
   esac
   set_gnu_binutils "${apt_target}-"
-  cat >>"${GITHUB_ENV}" <<EOF
+  case "${target}" in
+    sparc-unknown-linux-gnu)
+      toolchain_dir=/usr
+      mkdir -p -- "${runner_tmp}/bin"
+      local common_flags="-m32 -mv8plus -L${toolchain_dir}/${apt_target}/lib32"
+      cat >"${runner_tmp}/bin/${target}-gcc" <<EOF
+#!/bin/sh
+set -eu
+exec ${toolchain_dir}/bin/${apt_target}-gcc ${common_flags} "\$@"
+EOF
+      cat >"${runner_tmp}/bin/${target}-g++" <<EOF
+#!/bin/sh
+set -eu
+exec ${toolchain_dir}/bin/${apt_target}-g++ ${common_flags} "\$@"
+EOF
+      printf '%s\n' "${runner_tmp}/bin" >>"${GITHUB_PATH}"
+      chmod +x "${runner_tmp}/bin/${target}-gcc" "${runner_tmp}/bin/${target}-g++"
+      # /usr/lib/${apt_target}/pkgconfig contains sparc64 libraries.
+      ;;
+    *)
+      cat >>"${GITHUB_ENV}" <<EOF
 PKG_CONFIG_PATH=/usr/lib/${apt_target}/pkgconfig:${PKG_CONFIG_PATH:-}
 PKG_CONFIG_SYSROOT_DIR=${sysroot_dir}
 EOF
+      ;;
+  esac
 }
 install_android_toolchain() {
   [[ "${host_arch}" == x86_64 ]] || bail "the Android NDK requires an x86_64 Linux host"
@@ -1351,6 +1374,13 @@ setup_linux_host() {
     fi
     case "${target}" in
       *-android*) ;;
+      sparc-unknown-linux-gnu)
+        if [[ -z "${QEMU_LD_PREFIX:-}" ]]; then
+          mkdir -p -- "${runner_tmp}/${target}"
+          ln -s -- "${sysroot_dir}/lib32" "${runner_tmp}/${target}/lib"
+          printf 'QEMU_LD_PREFIX=%s\n' "${runner_tmp}/${target}" >>"${GITHUB_ENV}"
+        fi
+        ;;
       *)
         if [[ -n "${sysroot_dir:-}" ]] && [[ -z "${QEMU_LD_PREFIX:-}" ]]; then
           printf 'QEMU_LD_PREFIX=%s\n' "${sysroot_dir}" >>"${GITHUB_ENV}"
@@ -1390,31 +1420,6 @@ setup_linux_host() {
   case "${valgrind_arch}" in
     # Run after install_apt_packages because libc6-dbg is needed.
     arm64 | i386 | amd64) x valgrind --version ;;
-  esac
-
-  case "${target}" in
-    sparc-unknown-linux-gnu)
-      # https://github.com/taiki-e/rust-cross-toolchain/blob/a92f4cc85408460235b024933451f0350e08b726/docker/linux-gnu.Dockerfile#L44
-      # The interpreter for sparc-linux-gnu is /lib/ld-linux.so.2,
-      # so lib/ld-linux.so.2 must be target sparc-linux-gnu to run binaries on qemu-user.
-      toolchain_dir=/usr
-      sudo rm -rf -- "${toolchain_dir:?}/${apt_target}/lib"
-      sudo rm -rf -- "${toolchain_dir:?}/${apt_target}/lib64"
-      sudo ln -s -- lib32 "${toolchain_dir}/${apt_target}/lib"
-      gcc_version="$("${apt_target}"-gcc --version | sed -En '1 s/^.*\) //p')"
-      common_flags="-m32 -mv8plus -L${toolchain_dir}/${apt_target}/lib32 -L${toolchain_dir}/${apt_target}/lib/gcc-cross/${apt_target}/${gcc_version}/32"
-      cat >"/usr/local/bin/${target}-gcc" <<EOF2
-#!/bin/sh
-set -eu
-exec ${toolchain_dir}/bin/${apt_target}-gcc ${common_flags} "\$@"
-EOF2
-      cat >"/usr/local/bin/${target}-g++" <<EOF2
-#!/bin/sh
-set -eu
-exec ${toolchain_dir}/bin/${apt_target}-g++ ${common_flags} "\$@"
-EOF2
-      chmod +x "/usr/local/bin/${target}-gcc" "/usr/local/bin/${target}-g++"
-      ;;
   esac
 }
 
