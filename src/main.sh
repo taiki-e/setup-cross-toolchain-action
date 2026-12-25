@@ -179,6 +179,7 @@ install_llvm() {
   codename=$(grep -E '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2)
   # FreeBSD 13.5 ships libc++ 19. FreeBSD 14.5's libc++ requires Clang 19 or newer.
   case "${codename}:${sys_version}" in
+    *:8.0) llvm_version=21 ;;      # OpenBSD 8.0 libc++ requires Clang 20+.
     resolute:*) llvm_version=21 ;; # ubuntu 26.04
     trixie:*) llvm_version=19 ;;   # debian 13
     bionic:12) llvm_version=13 ;;  # ubuntu 18.04
@@ -186,8 +187,8 @@ install_llvm() {
     *:12) llvm_version=15 ;;
     *) llvm_version=19 ;;
   esac
-  case "${codename}" in
-    noble | trixie | resolute) ;;
+  case "${codename}:${llvm_version}" in
+    noble:18 | noble:19 | trixie:19 | resolute:21) ;;
     *)
       local suite="llvm-toolchain-${codename}-${llvm_version}"
       # On Ubuntu 18.04 arm64, only the snapshot archive has LLVM 19.
@@ -253,6 +254,22 @@ READELF=${prefix}readelf
 EOF
 }
 
+# Prepare the wrappers and tool links before copying the toolchain to /usr/local.
+prepare_bsd_llvm() {
+  install_llvm
+  local llvm_bin="/usr/lib/llvm-${llvm_version}/bin" prefix="${tmp}/toolchain/bin/${target}-" tool
+  local llvm_tools=(ar ranlib nm strip objcopy objdump readelf addr2line)
+  sed -Ei "1a export PATH=\"${llvm_bin}:\${PATH}\"" "${prefix}clang"{,++}
+  # CMake looks for both target-ar and target-llvm-ar next to the compiler.
+  for tool in "${llvm_tools[@]}"; do
+    ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}${tool}"
+    ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}llvm-${tool}"
+  done
+  ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld"
+  ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld.lld"
+  set_clang "${toolchain_dir}/bin/${target}-"
+  set_llvm_binutils "${llvm_bin}/"
+}
 install_rust_cross_toolchain() {
   printf '::group::Install toolchain\n'
   rust_cross_toolchain_used=1
@@ -275,19 +292,18 @@ install_rust_cross_toolchain() {
       ;;
   esac
   docker rm -f -- rust-cross-toolchain >/dev/null
-  if [[ "${target}" == *-freebsd* ]]; then
-    install_llvm
-    local llvm_bin="/usr/lib/llvm-${llvm_version}/bin" prefix="${tmp}/toolchain/bin/${target}-" tool
-    local llvm_tools=(ar ranlib nm strip objcopy objdump readelf addr2line)
-    sed -Ei "1a export PATH=\"${llvm_bin}:\${PATH}\"" "${prefix}clang"{,++}
-    # CMake looks for both target-ar and target-llvm-ar next to the compiler.
-    for tool in "${llvm_tools[@]}"; do
-      ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}${tool}"
-      ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}llvm-${tool}"
-    done
-    ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld"
-    ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld.lld"
-  fi
+  case "${target}" in
+    *-freebsd*) prepare_bsd_llvm ;;
+    *-openbsd*)
+      # OpenBSD ships only versioned shared libraries. Without .so links,
+      # Linux LLD picks libc.a even when building a dynamic executable.
+      local lib
+      for lib in "${tmp}/toolchain/${target}"/usr/lib/lib*.so.[0-9]*; do
+        ln -s -- "${lib##*/}" "${lib%.so.*}.so"
+      done
+      prepare_bsd_llvm
+      ;;
+  esac
   case "${target}" in
     csky-*)
       toolchain_dir="${runner_tmp}/${target}"
@@ -340,10 +356,7 @@ EOF
     *) sysroot_dir="${toolchain_dir}/${target}" ;;
   esac
   case "${target}" in
-    *-freebsd*)
-      set_clang "${toolchain_dir}/bin/${target}-"
-      set_llvm_binutils "${llvm_bin}/"
-      ;;
+    *-freebsd* | *-openbsd*) ;; # Handled by prepare_bsd_llvm.
     wasm32-wasip[2-3])
       printf 'CC_%s=%s-clang\nCXX_%s=%s-clang++\n' "${target_lower}" "${target}" "${target_lower}" "${target}" >>"${GITHUB_ENV}"
       set_llvm_binutils
@@ -649,6 +662,7 @@ install_freebsd_toolchain() {
   fi
   install_rust_cross_toolchain
   cc_target="${target/riscv64gc/riscv64}${sys_version}"
+  install_bsd_runner
 }
 install_netbsd_toolchain() {
   # TODO: warn unsupported versions.
@@ -676,6 +690,14 @@ install_netbsd_toolchain() {
     fi
   fi
   install_rust_cross_toolchain
+  install_bsd_runner
+}
+install_openbsd_toolchain() {
+  # Keep the toolchain and guest on the same OpenBSD release.
+  sys_version=8.0
+  install_rust_cross_toolchain
+  cc_target="${target}${sys_version}"
+  install_bsd_runner
 }
 install_wasi_toolchain() {
   install_rust_cross_toolchain
@@ -931,6 +953,128 @@ enable_kvm() {
   sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' || return 1
   sudo udevadm control --reload-rules || return 1
   sudo udevadm trigger --name-match=kvm
+}
+install_netbsd_image() {
+  local image_dir="$1" arch="$2" version=11.1 file
+  local url="https://cdn.netbsd.org/pub/NetBSD/NetBSD-${version}/${arch}/binary"
+  pushd -- "${tmp}" >/dev/null
+  mkdir -- root
+  for file in base.tar.xz etc.tar.xz; do
+    download_and_checksum "netbsd/${version}-${arch}-${file}" -o "${file}" "${url}/sets/${file}"
+  done
+  tar -xJf base.tar.xz -C root ./bin ./sbin ./lib ./libexec ./tmp ./mnt ./dev ./usr/bin ./usr/lib \
+    ./usr/libexec/ld.elf_so ./usr/sbin/mtree ./usr/share/zoneinfo ./var/run ./var/tmp
+  tar -xJf etc.tar.xz -C root ./etc ./dev
+  case "${arch}" in
+    amd64)
+      file=kern-MICROVM.tar.xz
+      download_and_checksum "netbsd/${version}-${arch}-${file}" -o "${file}" "${url}/sets/${file}"
+      tar -xJf "${file}" -C "${image_dir}" ./netbsd
+      ;;
+    evbarm-aarch64)
+      file=netbsd-GENERIC64.img.gz
+      download_and_checksum "netbsd/${version}-${arch}-${file}" -o "${file}" "${url}/kernel/${file}"
+      gzip -dc "${file}" >"${image_dir}/netbsd"
+      ;;
+  esac
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/netbsd.sh" root/etc/rc
+  /usr/sbin/makefs -t ffs -B little "${image_dir}/disk" root
+  popd >/dev/null
+}
+install_openbsd_image() {
+  local image_dir="$1" url="https://cdn.openbsd.org/pub/OpenBSD/${sys_version}/amd64" file
+  mkdir -- "${tmp}/openbsd-vm"
+  pushd -- "${tmp}/openbsd-vm" >/dev/null
+  for file in cdbr cdboot bsd.mp base80.tgz; do
+    download_and_checksum "openbsd/${sys_version}-amd64-${file}" -o "${file}" "${url}/${file}"
+  done
+
+  # Boot the multiprocessor kernel directly from the read-only root CD.
+  mkdir -p -- root/dev root/etc root/tmp root/mnt
+  cp -- cdboot root/
+  mv -- bsd.mp root/bsd
+  tar -xzf base80.tgz -C root --exclude='./usr/lib/libLLVM*' --wildcards \
+    ./bin ./sbin ./etc/protocols ./etc/services ./usr/bin/env ./usr/bin/printf ./usr/bin/tr \
+    ./usr/libexec/ld.so './usr/lib/lib*.so.*' ./var/sysmerge/etc.tgz
+  tar -xzf root/var/sysmerge/etc.tgz -C root \
+    ./etc/group ./etc/login.conf ./etc/passwd ./etc/pwd.db ./etc/spwd.db ./etc/ttys
+  printf '127.0.0.1 localhost\n::1 localhost\n' >root/etc/hosts
+  printf 'stty com0 115200\nset tty com0\nboot /bsd\n' >root/etc/boot.conf
+  head -c 512 /dev/urandom >root/etc/random.seed
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/openbsd.sh" root/etc/rc
+
+  # Generate device nodes in the image without requiring root on the host.
+  # OpenBSD 8.0 amd64 /dev/MAKEDEV uses 64 minors per sd disk.
+  cat >mtree <<'EOF'
+. type=dir mode=0755 uid=0 gid=0
+ dev type=dir mode=0755 uid=0 gid=0
+  console type=char mode=0600 uid=0 gid=0 device=0
+  tty type=char mode=0666 uid=0 gid=0 device=256
+  null type=char mode=0666 uid=0 gid=0 device=514
+  zero type=char mode=0666 uid=0 gid=0 device=524
+  random type=char mode=0644 uid=0 gid=0 device=11520
+  urandom type=char mode=0644 uid=0 gid=0 device=11520
+  rsd0c type=char mode=0600 uid=0 gid=0 device=3330
+  sd1c type=block mode=0600 uid=0 gid=0 device=1090
+ ..
+..
+EOF
+  /usr/sbin/makefs -t cd9660 -o 'rockridge,bootimage=i386;cdbr,no-emul-boot' -F mtree "${image_dir}/root.iso" root
+  popd >/dev/null
+}
+install_bsd_runner() {
+  case "${runner}" in
+    '' | none) return 0 ;;
+    qemu-system) ;;
+    *) reject_runner_input_option ;;
+  esac
+  if [[ -n "${INPUT_QEMU}" ]]; then
+    bail "specifying the QEMU version is not yet supported for ${target}"
+  fi
+  local image_dir="${runner_tmp}/${target}-runner" arch qemu_arch
+  case "${target}" in
+    aarch64-unknown-freebsd | aarch64-unknown-netbsd)
+      arch=aarch64
+      qemu_arch=aarch64
+      ;;
+    i686-unknown-freebsd | x86_64-unknown-freebsd | x86_64-unknown-netbsd | x86_64-unknown-openbsd)
+      arch=amd64
+      qemu_arch=x86_64
+      if [[ "${host_arch}" == x86_64 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && -e /dev/kvm && ! -w /dev/kvm ]]; then
+        enable_kvm || warn "could not enable KVM, using software emulation"
+      fi
+      ;;
+    *) reject_runner_input_option ;;
+  esac
+  printf '::group::Install %s runner\n' "${target}"
+  apt_packages+=(ca-certificates curl tar zstd)
+  case "${target}" in
+    *-freebsd) apt_packages+=(genisoimage xz-utils) ;;
+    *-netbsd) apt_packages+=(gzip makefs xz-utils) ;;
+    *-openbsd) apt_packages+=(genisoimage gzip makefs) ;;
+  esac
+  install_apt_packages
+  mkdir -p -- "${image_dir}/bin"
+  install_qemu_system "${image_dir}" "${qemu_arch}"
+  case "${target}" in
+    *-freebsd)
+      # https://download.freebsd.org/ftp/releases/VM-IMAGES
+      local version=15.2-RELEASE image_arch="${arch/aarch64/arm64-aarch64}"
+      pushd -- "${image_dir}" >/dev/null
+      download_and_checksum "freebsd/${version}-${arch}" \
+        -o disk.qcow2.xz "https://download.freebsd.org/ftp/releases/VM-IMAGES/${version}/${arch}/Latest/FreeBSD-${version}-${image_arch}-BASIC-CLOUDINIT-ufs.qcow2.xz"
+      xz -d disk.qcow2.xz
+      popd >/dev/null
+      ;;
+    *-netbsd) install_netbsd_image "${image_dir}" "${arch/aarch64/evbarm-aarch64}" ;;
+    *-openbsd) install_openbsd_image "${image_dir}" ;;
+  esac
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/runner.sh" "${image_dir}/bin/${target}-qemu-system-runner"
+  x "${image_dir}/bin/${target}-qemu-system-runner" --prepare
+  # Cargo splits the runner on whitespace, including spaces in RUNNER_TEMP.
+  printf '%s\n' "${image_dir}/bin" >>"${GITHUB_PATH}"
+  printf 'CARGO_TARGET_%s_RUNNER=%s-qemu-system-runner\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
+  printf '::endgroup::\n'
 }
 install_qemu_system_x32() {
   printf '::group::Install %s runner\n' "${target}"
@@ -1188,6 +1332,7 @@ setup_linux_host() {
       *-android*) install_android_toolchain ;;
       *-freebsd*) install_freebsd_toolchain ;;
       *-netbsd*) install_netbsd_toolchain ;;
+      x86_64-unknown-openbsd) install_openbsd_toolchain ;;
       *-illumos*) install_rust_cross_toolchain ;;
       *-wasi*) install_wasi_toolchain ;;
       *-windows-gnu*) install_windows_gnu_toolchain ;;
@@ -1204,7 +1349,7 @@ setup_linux_host() {
     fi
     local bindgen_args="--sysroot=${bindgen_sysroot}"
     case "${target}" in
-      *-android* | *-freebsd*) bindgen_args+=" --target=${cc_target}" ;;
+      *-android* | *-freebsd* | *-openbsd*) bindgen_args+=" --target=${cc_target}" ;;
     esac
     printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=%s\n' "${target_lower}" "${bindgen_args}" >>"${GITHUB_ENV}"
   fi
@@ -1499,10 +1644,8 @@ case "${RUNNER_OS}" in
           *) reject_runner_input_option ;;
         esac
         ;;
-      *-freebsd* | *-netbsd* | *-illumos*)
-        # Runners for BSDs and illumos are not supported yet.
-        # We are currently testing the uploaded artifacts manually with Cirrus CI and local VM.
-        # https://cirrus-ci.org/guide/FreeBSD
+      *-freebsd* | *-netbsd* | x86_64-unknown-openbsd) ;; # Checked later
+      *-illumos*)
         case "${runner}" in
           '' | none) ;;
           *) reject_runner_input_option ;;

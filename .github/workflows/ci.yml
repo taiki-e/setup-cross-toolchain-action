@@ -189,20 +189,25 @@ jobs:
           # rustup target list | grep -F -e '-freebsd'
           # rustc --print target-list | grep -F -e '-freebsd'
           - { target: aarch64-unknown-freebsd }
+          - { target: aarch64-unknown-freebsd, runner: qemu-system }
+          - { target: aarch64-unknown-freebsd, os: ubuntu-26.04-arm, runner: qemu-system }
           # - { target: armv6-unknown-freebsd } # tier3
           # - { target: armv7-unknown-freebsd } # tier3
           - { target: i686-unknown-freebsd }
+          - { target: i686-unknown-freebsd, runner: qemu-system }
           # - { target: powerpc-unknown-freebsd } # tier3
           # - { target: powerpc64-unknown-freebsd } # tier3
           # - { target: powerpc64le-unknown-freebsd } # tier3
           # - { target: riscv64gc-unknown-freebsd } # tier3
           - { target: x86_64-unknown-freebsd }
           - { target: x86_64-unknown-freebsd@15 }
+          - { target: x86_64-unknown-freebsd, runner: qemu-system }
 
           # NetBSD
           # rustup target list | grep -F -e '-netbsd'
           # rustc --print target-list | grep -F -e '-netbsd'
           - { target: aarch64-unknown-netbsd } # tier3
+          - { target: aarch64-unknown-netbsd, runner: qemu-system } # tier3
           # - { target: aarch64_be-unknown-netbsd } # tier3
           # - { target: armv6-unknown-netbsd-eabihf } # tier3
           # - { target: armv7-unknown-netbsd-eabihf } # tier3
@@ -213,7 +218,12 @@ jobs:
           # - { target: riscv64gc-unknown-netbsd } # tier3
           # - { target: sparc64-unknown-netbsd } # tier3
           - { target: x86_64-unknown-netbsd }
+          - { target: x86_64-unknown-netbsd, runner: qemu-system }
           - { target: x86_64-unknown-netbsd@11 }
+
+          # OpenBSD
+          # rustc --print target-list | grep -F -e '-openbsd'
+          - { target: x86_64-unknown-openbsd, runner: qemu-system } # tier3
 
           # Illumos
           # rustup target list | grep -F -e '-illumos'
@@ -317,6 +327,7 @@ jobs:
       - run: tools/ci/test.sh "${TARGET}" rust-cross-toolchain/docker/test/fixtures/rust
         env:
           TARGET: ${{ matrix.target }}
+          TEST_RUNNER: ${{ matrix.runner }}
         id: test
       - run: /system/bin/sh -c set
         if: contains(matrix.target, '-android')
@@ -381,7 +392,6 @@ jobs:
           - x86_64-unknown-linux-musl
           - aarch64-unknown-linux-musl
           - aarch64-linux-android
-          - x86_64-unknown-freebsd
           - x86_64-unknown-netbsd
           - x86_64-unknown-illumos
           - wasm32-wasip1
@@ -391,6 +401,7 @@ jobs:
         include:
           - { container: debian:13-slim, target: armv7-unknown-linux-gnueabi, package: libc6-dbg } # armel
           - { container: debian:13-slim, target: armv7-unknown-linux-gnueabi, os: ubuntu-24.04-arm, package: libc6-dbg } # armel
+          - { container: debian:13-slim, target: x86_64-unknown-freebsd, runner: qemu-system }
         # prettier-ignore
         exclude:
           # Toolchains not available on ubuntu 18.04
@@ -465,6 +476,7 @@ jobs:
       - run: tools/ci/test.sh "${TARGET}" rust-cross-toolchain/docker/test/fixtures/rust
         env:
           TARGET: ${{ matrix.target }}
+          TEST_RUNNER: ${{ matrix.runner }}
         id: test
       # TODO: we should replace ':' from matrix.container: "Error: The artifact name is not valid"
       # # For debugging

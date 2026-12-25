@@ -18,6 +18,7 @@ GitHub Action for setup toolchains for cross compilation and cross testing for R
   - [Android](#android)
   - [FreeBSD](#freebsd)
   - [NetBSD](#netbsd)
+  - [OpenBSD](#openbsd)
   - [illumos](#illumos)
   - [WASI](#wasi)
   - [Windows (MinGW)](#windows-mingw)
@@ -259,9 +260,9 @@ Available QEMU versions: 7.2 - 11.2
 
 **Note:** binfmt does not work with this runner.
 
-With this runner, `cargo run` and `cargo test` boot a minimal Linux guest with system-mode QEMU with KVM acceleration.
+With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest. BSD runners boot once during setup and restore a separate VM for each executable. On x86_64 hosts, x86 guests use KVM when available.
 
-The guest receives the executable, its arguments, and the toolchain's shared libraries. It does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
+The guest receives the executable and its arguments. The x32 runner also passes the toolchain's shared libraries. BSD guests use the system libraries from the selected guest release. The guest does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
 
 This runner sets `RUST_TEST_THREADS=1` in the guest as with [qemu-user runner](#qemu-user-runner).
 
@@ -372,17 +373,19 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 
 | C++ | test | host |
 | --- | ---- | ---- |
-| ✓ (libc++) | | Ubuntu, Debian |
+| ✓ (libc++) | ✓ (optional) | Ubuntu, Debian |
 
 **Supported targets:**
 
-| target | note |
-| ------ | ---- |
-| [`aarch64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | |
-| [`i686-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
-| [`x86_64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | |
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`aarch64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
+| [`i686-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
+| [`x86_64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
 
 (Other `*-freebsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#freebsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
+
+The optional runner uses FreeBSD 15.2, independently of the toolchain version selected below.
 
 **Supported FreeBSD versions:**
 
@@ -408,14 +411,16 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | C++ | test | host |
 | --- | ---- | ---- |
-| ✓ (libstdc++) | | x86_64 Linux (glibc 2.27+) |
+| ✓ (libstdc++) | ✓ (optional) | x86_64 Linux (glibc 2.27+) |
 
 **Supported targets:**
 
-| target | note |
-| ------ | ---- |
-| [`aarch64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | tier3, NetBSD 9+ |
-| [`x86_64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | |
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`aarch64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3, NetBSD 9+ |
+| [`x86_64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
+
+The optional runner uses NetBSD 11.1, independently of the toolchain version selected below.
 
 (Other `*-netbsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#netbsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
@@ -437,6 +442,18 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
   with:
     target: x86_64-unknown-netbsd@11
 ```
+
+### OpenBSD
+
+| OpenBSD | Clang | C++ | test | host |
+| ------- | ----- | --- | ---- | ---- |
+| 8.0 | 21 | ✓ (libc++) | ✓ (optional) | Ubuntu, Debian |
+
+**Supported targets:**
+
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`x86_64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3 |
 
 ### illumos
 

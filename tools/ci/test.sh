@@ -33,7 +33,7 @@ esac
 # TODO: Print glibc version
 uname -m
 case "${target}" in
-  *-android* | *-freebsd*)
+  *-android* | *-freebsd* | *-openbsd*)
     cc="CC_${target_lower}"
     ar="AR_${target_lower}"
     bindgen_args="BINDGEN_EXTRA_CLANG_ARGS_${target_lower}"
@@ -53,7 +53,12 @@ esac
 skip_run() {
   local runner_var="CARGO_TARGET_${target_upper}_RUNNER"
   case "${target}" in
-    *-freebsd* | *-netbsd* | *-illumos*) return 0 ;;
+    *-freebsd* | *-netbsd* | *-openbsd*)
+      [[ "${TEST_RUNNER:-}" == qemu-system ]] || return 0
+      [[ "${!runner_var:-}" == "${target}-qemu-system-runner" ]] || bail "runner for ${target} is not set"
+      return 1
+      ;;
+    *-illumos*) return 0 ;;
     x86_64h-apple-darwin)
       case "${host}" in
         aarch64* | arm64*) return 0 ;;
@@ -105,7 +110,7 @@ cargo_test() {
 }
 run_native() {
   case "${target}" in
-    x86_64-unknown-linux-gnux32) return ;; # Cargo runner is required.
+    x86_64-unknown-linux-gnux32 | *-freebsd* | *-netbsd* | *-openbsd*) return ;; # Cargo runner is required.
     # .wasm file is not executable.
     wasm32-wasip[2-3]) return ;;
   esac
