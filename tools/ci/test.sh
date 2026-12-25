@@ -51,6 +51,7 @@ case "${target}" in
 esac
 
 skip_run() {
+  local runner_var="CARGO_TARGET_${target_upper}_RUNNER"
   case "${target}" in
     *-freebsd* | *-netbsd* | *-illumos*) return 0 ;;
     x86_64h-apple-darwin)
@@ -83,7 +84,7 @@ skip_run() {
       esac
       ;;
   esac
-  if [[ -z "$(eval "printf '%s\n' \${CARGO_TARGET_${target_upper}_RUNNER:-}")" ]]; then
+  if [[ -z "${!runner_var:-}" ]]; then
     bail "runner for ${target} is not set"
   fi
   return 1

@@ -25,13 +25,18 @@ fi >args
   printf '%s\n' test args | cpio --quiet --create --format=newc --owner=0:0 | gzip -1
 } >initrd.gz
 
-timeout --foreground -k 10s 6m "${image_dir}"/qemu/bin/qemu-system-x86_64 \
+if [[ "$(uname -m)" == x86_64 && -r /dev/kvm && -w /dev/kvm ]]; then
+  cpu=(-accel kvm -cpu host)
+else
+  cpu=(-accel tcg -cpu max)
+fi
+
+timeout --foreground -k 10s 6m "${image_dir}/qemu/bin/qemu-system-x86_64" \
   -display none \
   -monitor none \
   -serial stdio \
   -serial file:status \
-  -accel kvm \
-  -cpu host \
+  "${cpu[@]}" \
   -m 6G \
   -smp 2 \
   -no-reboot \

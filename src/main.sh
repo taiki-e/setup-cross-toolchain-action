@@ -928,15 +928,18 @@ install_qemu_system() {
 }
 enable_kvm() {
   # https://github.blog/changelog/2024-04-02-github-actions-hardware-accelerated-android-virtualization-now-available/
-  sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"'
-  sudo udevadm control --reload-rules
+  sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' || return 1
+  sudo udevadm control --reload-rules || return 1
   sudo udevadm trigger --name-match=kvm
 }
 install_qemu_system_x32() {
   printf '::group::Install %s runner\n' "${target}"
+  apt_packages+=(ca-certificates curl tar zstd)
   apt_packages+=(busybox-static cpio)
   install_apt_packages
-  enable_kvm
+  if [[ "${host_arch}" == x86_64 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && -e /dev/kvm && ! -w /dev/kvm ]]; then
+    enable_kvm || warn "could not enable KVM, using software emulation"
+  fi
   local image_dir="${runner_tmp}/${target}-runner"
   mkdir -p -- "${image_dir}/bin"
   local root="${tmp}/root"
@@ -956,10 +959,10 @@ install_qemu_system_x32() {
   find . -print0 | cpio --quiet --null --create --format=newc --owner=0:0 | gzip -1 \
     >"${image_dir}/initrd.gz"
   popd >/dev/null
-  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/x32/runner.sh" "${image_dir}/bin/${target}-runner"
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/x32/runner.sh" "${image_dir}/bin/${target}-qemu-system-runner"
   # Cargo splits the runner on whitespace, including spaces in RUNNER_TEMP.
   printf '%s\n' "${image_dir}/bin" >>"${GITHUB_PATH}"
-  printf 'CARGO_TARGET_%s_RUNNER=%s-runner\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
+  printf 'CARGO_TARGET_%s_RUNNER=%s-qemu-system-runner\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
   printf '::endgroup::\n'
 }
 # Refs: https://github.com/qemu/qemu/blob/v10.2.0/scripts/qemu-binfmt-conf.sh
@@ -1207,7 +1210,10 @@ setup_linux_host() {
   fi
 
   if [[ -n "${use_qemu_system}" ]]; then
-    install_qemu_system_x32
+    case "${target}" in
+      x86_64-unknown-linux-gnux32) install_qemu_system_x32 ;;
+      *) bail "unrecognized target '${target}'" ;;
+    esac
   elif [[ -n "${use_qemu_user}" ]]; then
     # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh#L307
     # We usually set QEMU CPU to `max` (or CPU newer than the default if
@@ -1439,7 +1445,7 @@ case "${RUNNER_OS}" in
         case "${runner}" in
           '' | qemu-system)
             use_qemu_system=1
-            qemu_version='11.2'
+            qemu_version="${default_qemu_version}"
             ;;
           native | none) ;;
           *) reject_runner_input_option ;;
