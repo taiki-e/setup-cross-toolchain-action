@@ -19,6 +19,7 @@ emul
 evbarm
 fallocate
 genisoimage
+gnutail
 haswell
 hppa
 libclang

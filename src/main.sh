@@ -940,6 +940,7 @@ install_qemu_user() {
 install_qemu_system() {
   local image_dir="$1" qemu_arch="$2"
   mkdir -p -- "${image_dir}"
+  install -m 0644 -- "${GITHUB_ACTION_PATH}/runner/qemu-system.sh" "${image_dir}/qemu-system.sh"
   local qemu_full_version=11.2.0-patched.1
   pushd -- "${tmp}" >/dev/null
   download_and_checksum "qemu-system/${qemu_full_version}-${host_arch}" \

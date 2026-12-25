@@ -3,14 +3,11 @@
 set -CeEuo pipefail
 IFS=$'\n\t'
 
-bail() {
-  printf >&2 'error: %s\n' "$*"
-  exit 1
-}
-
 target="${0##*/}"
 target="${target%-qemu-system-runner}"
 image_dir=$(CDPATH='' cd -P -- "$(dirname -- "$0")/.." && pwd)
+# shellcheck source=runner/qemu-system.sh
+. "${image_dir}/qemu-system.sh"
 if [[ "$1" == --prepare ]]; then
   [[ ! -e "${image_dir}/state" ]] || bail 'BSD VM is already prepared'
 fi
@@ -34,20 +31,6 @@ case "${target}" in
   *) bail "unrecognized target '${target}'" ;;
 esac
 
-tmp=$(mktemp -d -- "${image_dir}/run.XXXXXXXXXX")
-vm_pid=''
-# shellcheck disable=SC2329 # false positive
-cleanup() {
-  if [[ -n "${vm_pid}" ]]; then
-    kill -- "${vm_pid}" 2>/dev/null || true
-    wait "${vm_pid}" 2>/dev/null || true
-    if [[ -f "${tmp}/boot.log" ]]; then
-      cat -- "${tmp}/boot.log" >&2 || true
-    fi
-  fi
-  rm -rf -- "${tmp:?}"
-}
-trap -- cleanup EXIT
 snapshot=on
 if [[ "$1" == --prepare ]]; then
   snapshot=off
@@ -168,31 +151,7 @@ if [[ "${snapshot}" == off ]]; then
     kill -0 -- "${vm_pid}" 2>/dev/null || bail 'BSD guest failed to boot'
     sleep 0.1
   done
-  printf '%s\n' \
-    '{"execute":"qmp_capabilities"}' \
-    '{"execute":"migrate-set-capabilities","arguments":{"capabilities":[{"capability":"events","state":true}]}}' \
-    '{"execute":"migrate","arguments":{"uri":"file:state"}}' >&"${VM[1]}"
-  while true; do
-    LC_ALL=C IFS= read -r line || bail 'BSD VM exited before saving state'
-    case "${line}" in
-      *'"error":'*) bail "could not save BSD VM: ${line}" ;;
-      *'"event": "MIGRATION"'*)
-        case "${line}" in
-          *'"status": "completed"'*) break ;;
-          *'"status": "failed"'* | *'"status": "cancelled"'*) bail "could not save BSD VM: ${line}" ;;
-        esac
-        ;;
-    esac
-  done <&"${VM[0]}"
-  printf '%s\n' '{"execute":"quit"}' >&"${VM[1]}"
-  wait "${vm_pid}"
-  vm_pid=''
-  [[ -s ram && -s state ]] || bail 'QEMU did not save the BSD VM'
-  # Reclaim zero pages touched during boot if the filesystem supports it.
-  fallocate -d ram 2>/dev/null || true
-  # Only publish the ready marker after the RAM file is in place.
-  mv -T -- ram ../ram
-  mv -T -- state ../state
+  save_vm BSD
   exit 0
 fi
 
@@ -235,8 +194,7 @@ fi
 truncate -s ">${payload_size}" payload.img
 # Keep the timeout process under the same EXIT trap as during setup.
 mkfifo qmp.in qmp.out
-"${qemu[@]}" -qmp pipe:qmp -serial stdio -incoming file:../state &
-vm_pid=$!
+start_vm "${qemu[@]}" -qmp pipe:qmp -serial stdio -incoming file:../state
 # Stop the disposable VM once the guest has written its result. This
 # avoids waiting for shutdown and a virtio disk flush panic on NetBSD.
 while kill -0 -- "${vm_pid}" 2>/dev/null; do
@@ -248,8 +206,7 @@ while kill -0 -- "${vm_pid}" 2>/dev/null; do
   # so that a concurrent QEMU exit cannot block the runner in open().
   LC_ALL=C IFS= read -r -t 0.02 _ || true
 done <>qmp.out
-wait "${vm_pid}"
-vm_pid=''
+wait_vm
 
 # Only accept one decimal exit code followed by zero padding from dd.
 status=$(head -c 512 status | tr '\0 ' ' x')
