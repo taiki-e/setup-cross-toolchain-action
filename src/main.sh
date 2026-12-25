@@ -144,19 +144,17 @@ install_apt_packages() {
   if [[ ${#apt_packages[@]} -gt 0 ]]; then
     if [[ -n "${dpkg_add_architecture}" ]]; then
       sudo dpkg --add-architecture "${dpkg_add_architecture}"
-      if [[ "${RUNNER_ARCH}" == X64 ]]; then
-        case "${dpkg_add_architecture}" in
-          amd64 | i386) ;;
-          *)
-            if grep -Fxq 'ID=ubuntu' /etc/os-release; then
-              # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
-              sudo tee -a -- /etc/apt/apt-mirrors.txt <<'EOF'
-http://ports.ubuntu.com/ubuntu-ports/	priority:10
-EOF
-            fi
-            ;;
-        esac
-      fi
+      case "${dpkg_add_architecture}" in
+        amd64 | i386) ;;
+        *)
+          # Workaround for "Failed to fetch https://security.ubuntu.com/ubuntu/dists/*/main/binary-*/Packages" error
+          local ports=$'https://ports.ubuntu.com/ubuntu-ports/\tpriority:10'
+          if [[ -f /etc/apt/apt-mirrors.txt ]] && grep -Fxq 'ID=ubuntu' /etc/os-release \
+            && ! grep -Fxq "${ports}" /etc/apt/apt-mirrors.txt; then
+            printf '\n%s\n' "${ports}" | sudo tee -a -- /etc/apt/apt-mirrors.txt
+          fi
+          ;;
+      esac
       dpkg_add_architecture=''
     fi
     retry sudo apt-get -o Acquire::Retries=10 -qq update
