@@ -60,18 +60,21 @@ save_vm() {
 # up, the guest can report success before the last console bytes arrive.
 # Stream a regular file instead and drain it even if QEMU fails.
 start_vm() {
+  : >console.log
+  # The guest consumes its own payload. Keep QEMU off the caller's stdin.
+  "$@" </dev/null >|console.log &
+  vm_pid=$!
+  stream_console 1
+}
+stream_console() {
   # Ubuntu 26.04's default tail can exit on --pid before draining the file.
   local tail=tail
   if type -P gnutail >/dev/null; then
     tail=gnutail
   fi
-  : >console.log
-  # The guest consumes its own payload. Keep QEMU off the caller's stdin.
-  "$@" </dev/null >|console.log &
-  vm_pid=$!
   # A blocked write can keep tail alive even after QEMU times out.
   # Allow one minute beyond the longest VM timeout to drain the file.
-  LC_ALL=C timeout --foreground -k 10s 11m "${tail}" -c +1 -f -s 0.01 --pid="${vm_pid}" console.log &
+  LC_ALL=C timeout --foreground -k 10s 11m "${tail}" -c "+$1" -f -s 0.01 --pid="${vm_pid}" console.log &
   output_pid=$!
 }
 wait_vm() {

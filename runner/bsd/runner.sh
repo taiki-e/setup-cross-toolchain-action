@@ -12,7 +12,27 @@ if [[ "$1" == --prepare ]]; then
   [[ ! -e "${image_dir}/state" ]] || bail 'BSD VM is already prepared'
 fi
 bus=pci
+cpus=2
+ram_size=6G
 case "${target}" in
+  aarch64-unknown-openbsd)
+    # OpenBSD 8.0 panics when probing SVE with QEMU's max CPU.
+    qemu=("${image_dir}/qemu/bin/qemu-system-aarch64" -machine virt -cpu cortex-a72)
+    ;;
+  powerpc64-unknown-freebsd | powerpc64le-unknown-freebsd)
+    qemu=("${image_dir}/qemu/bin/qemu-system-ppc64"
+      -machine "pseries,cap-cfpc=broken,cap-ibs=broken,cap-ccf-assist=off" -cpu power9 -vga none)
+    ;;
+  powerpc64-unknown-openbsd)
+    # PowerNV cannot resume a migrated guest. Boot a fresh VM for each test.
+    if [[ "$1" == --prepare ]]; then
+      exit 0
+    fi
+    # Multiple CPUs can trap in the kernel while handling a doorbell.
+    cpus=1
+    ram_size=3G
+    qemu=("${image_dir}/qemu/bin/qemu-system-ppc64" -machine powernv9 -cpu power9)
+    ;;
   aarch64-*)
     qemu=("${image_dir}/qemu/bin/qemu-system-aarch64" -machine virt -cpu max)
     ;;
@@ -39,7 +59,9 @@ else
   install -m 0755 -- "$1" "${tmp}/payload/test"
   shift
   head -c 2048 /dev/urandom >"${tmp}/payload/random"
-  printf 'run\n' >"${tmp}/status"
+  if [[ "${target}" != powerpc64-unknown-openbsd ]]; then
+    printf 'run\n' >"${tmp}/status"
+  fi
 fi
 CDPATH='' cd -P -- "${tmp}"
 export TMPDIR="${tmp}"
@@ -50,9 +72,10 @@ payload_size=5G
 # Keep guest RAM out of the migration stream. Map the booted RAM file
 # privately on restore so each test only faults in the pages it uses.
 # https://www.qemu.org/docs/master/system/vm-templating.html
-ram_size=6G
 ram="memory-backend-file,id=ram,size=${ram_size}"
-if [[ "${snapshot}" == off ]]; then
+if [[ "${target}" == powerpc64-unknown-openbsd ]]; then
+  ram=memory-backend-ram,id=ram,size=${ram_size}
+elif [[ "${snapshot}" == off ]]; then
   ram+=,mem-path=ram,share=on
 else
   ram+=,mem-path=../ram,share=off,readonly=on,rom=off
@@ -64,23 +87,18 @@ qemu=(timeout --foreground -k 10s 10m "${qemu[@]}"
   -object "${ram}"
   -machine memory-backend=ram
   -global migration.x-ignore-shared=on
-  -smp 2
+  -smp "${cpus}"
   -no-reboot
   -no-user-config
   -nic none
 )
 case "${target}" in
-  *-freebsd)
-    if [[ "${target}" == aarch64-* ]]; then
-      qemu+=(-bios edk2-aarch64-code.fd)
-    fi
-    qemu+=(
-      -drive "if=none,id=os,file=../disk.qcow2,format=qcow2,snapshot=${snapshot}"
-      -device "virtio-blk-pci,drive=os"
-      -drive "if=none,id=seed,file=../seed.iso,format=raw,readonly=on"
-      -device "virtio-blk-pci,drive=seed"
-    )
+  aarch64-unknown-freebsd | aarch64-unknown-openbsd)
+    qemu+=(-bios edk2-aarch64-code.fd -device virtio-scsi-pci
+      -drive "if=none,id=cd,format=raw,readonly=on,media=cdrom,file=../root.iso"
+      -device "scsi-cd,drive=cd,bootindex=1")
     ;;
+  *-freebsd | *-dragonfly) qemu+=(-boot d -cdrom ../root.iso) ;;
   *-netbsd)
     case "${target}" in
       x86_64-*)
@@ -97,60 +115,77 @@ case "${target}" in
       -device "virtio-blk-${bus},drive=os"
     )
     ;;
-  *-openbsd)
+  powerpc64-unknown-openbsd)
+    # OpenBSD/powerpc64 has an AHCI driver but no virtio block driver.
+    qemu+=(-kernel ../bsd.mp -device "ich9-ahci,id=ahci"
+      -drive "if=none,id=os,file=../root.iso,format=raw,media=cdrom,readonly=on"
+      -device "ide-cd,bus=ahci.0,drive=os")
+    ;;
+  x86_64-unknown-openbsd)
     # Avoid the PC floppy probe that can print to the console during a test.
     qemu+=(-machine q35 -boot d -cdrom ../root.iso)
     ;;
   *) bail "unrecognized target '${target}'" ;;
 esac
-qemu+=(
-  -drive "if=none,id=result,file=status,format=raw"
-  -device "virtio-blk-${bus},drive=result"
-  -drive "if=none,id=payload,file=payload.img,format=raw,readonly=on"
-  -device "virtio-blk-${bus},drive=payload"
-)
+if [[ "${target}" == powerpc64-unknown-openbsd ]]; then
+  qemu+=(
+    -drive "if=none,id=result,file=status,format=raw"
+    -device "ide-hd,bus=ahci.1,drive=result"
+    -drive "if=none,id=payload,file=payload.img,format=raw"
+    -device "ide-hd,bus=ahci.2,drive=payload"
+  )
+elif [[ "${target}" == *-dragonfly ]]; then
+  # DragonFly caches the start of an empty virtio disk during boot.
+  # Mount a second CD on demand after restore.
+  qemu+=(
+    -drive "if=none,id=result,file=status,format=raw"
+    -device "virtio-blk-pci,drive=result"
+    -drive "if=none,id=payload,file=payload.img,media=cdrom,format=raw,readonly=on"
+    -device "ide-cd,drive=payload,bus=ide.1,unit=1"
+  )
+else
+  qemu+=(
+    -drive "if=none,id=result,file=status,format=raw"
+    -device "virtio-blk-${bus},drive=result"
+    -drive "if=none,id=payload,file=payload.img,format=raw,readonly=on"
+    -device "virtio-blk-${bus},drive=payload"
+  )
+fi
 if [[ "${target}" == *-netbsd ]]; then
   qemu+=(-device "virtio-rng-${bus}")
 fi
 
-if [[ "${snapshot}" == off && "${target}" == *-freebsd ]]; then
-  # nuageinit runs bootcmd before networking. Wait for the per-test disk
-  # before mounting the ISO so no test data is cached in the saved VM.
-  mkdir -- seed
-  printf 'instance-id: test\nlocal-hostname: test\n' >seed/meta-data
-  cat >seed/user-data <<'EOF'
-#cloud-config
-bootcmd:
-  - /bin/sh /media/nuageinit/boot.sh
-EOF
-  cat >seed/boot.sh <<'EOF'
-#!/bin/sh
-exec >/dev/console 2>&1 </dev/null
-printf 'ready\n' | dd of=/dev/vtbd2 bs=512 count=1 conv=sync status=none || /sbin/reboot -nq
-while [ "$(dd if=/dev/vtbd2 bs=512 count=1 status=none | tr -d '\000')" != run ]; do
-  sleep 0.01
-done
-result=error
-if mount_cd9660 /dev/vtbd3 /mnt; then
-  /bin/sh /mnt/run.sh
-  result=$?
-fi
-printf '%s\n' "${result}" | dd of=/dev/vtbd2 bs=512 count=1 conv=sync status=none || /sbin/reboot -nq
-exec sleep 600
-EOF
-  genisoimage -quiet -R -V cidata -o ../seed.iso seed
-fi
+# The EFI and PowerNV boot paths do not pass the root CD's device ID.
+serial=(-serial file:boot.log)
+case "${target}:${snapshot}" in
+  aarch64-unknown-openbsd:off | powerpc64-unknown-openbsd:on)
+    mkfifo console.in
+    exec 6<>console.in
+    serial=(-chardev "file,id=console,path=boot.log,input-path=console.in" -serial chardev:console)
+    ;;
+esac
+wait_for_boot() {
+  if [[ -p console.in ]]; then
+    until LC_ALL=C grep -aq 'root device:' boot.log 2>/dev/null; do
+      kill -0 -- "${vm_pid}" 2>/dev/null || bail 'OpenBSD guest failed to boot'
+      sleep 0.1
+    done
+    printf 'cd0a\r\r' >&6
+    exec 6>&-
+  fi
+  until LC_ALL=C grep -aq '^ready$' status; do
+    kill -0 -- "${vm_pid}" 2>/dev/null || bail 'BSD guest failed to boot'
+    sleep 0.1
+  done
+}
 if [[ "${snapshot}" == off ]]; then
   truncate -s "${payload_size}" payload.img
 
   # Save a running guest via the QEMU monitor. Only this setup invocation
   # can write the base disk. No QEMU process survives the setup step.
-  coproc VM { exec "${qemu[@]}" -serial file:boot.log -qmp stdio; }
+  coproc VM { exec "${qemu[@]}" "${serial[@]}" -qmp stdio; }
   vm_pid=$!
-  until LC_ALL=C grep -aq '^ready$' status; do
-    kill -0 -- "${vm_pid}" 2>/dev/null || bail 'BSD guest failed to boot'
-    sleep 0.1
-  done
+  wait_for_boot
   save_vm BSD
   exit 0
 fi
@@ -168,16 +203,25 @@ dd if=/mnt/random of=/dev/random bs=32 status=none || exit 1
 sleep 0.11
 dd if=/dev/random of=/dev/null bs=1 count=1 status=none || exit 1
 EOF
+  elif [[ "${target}" == *-dragonfly ]]; then
+    cat <<'EOF'
+# DragonFly requires kern.seedenable for writes to /dev/random.
+sysctl -w kern.seedenable=1 >/dev/null || exit 1
+cat /mnt/random >/dev/random || exit 1
+sysctl -w kern.seedenable=0 >/dev/null || exit 1
+EOF
   else
     printf '%s\n' 'cat /mnt/random >/dev/random || exit 1'
   fi
   printf '%s\n' 'export CI=true GITHUB_ACTIONS=true RUST_BACKTRACE=1 RUST_TEST_THREADS=1'
-  # The saved guest clock would otherwise keep returning the setup time.
-  date_flags=-u
-  if [[ "${target}" == *-netbsd ]]; then
-    date_flags=-nu # Do not contact timed.
+  # Only restored guests need their clocks reset to the current time.
+  if [[ "${target}" != powerpc64-unknown-openbsd ]]; then
+    date_flags=-u
+    if [[ "${target}" == *-netbsd ]]; then
+      date_flags=-nu # Do not contact timed.
+    fi
+    LC_ALL=C date -u "+date ${date_flags} %Y%m%d%H%M.%S >/dev/null || exit 1"
   fi
-  LC_ALL=C date -u "+date ${date_flags} %Y%m%d%H%M.%S >/dev/null || exit 1"
   # Quote each argument for the guest's /bin/sh, including empty arguments.
   printf 'exec /mnt/test'
   for arg in "$@"; do
@@ -188,13 +232,26 @@ EOF
 if [[ "${target}" == *-netbsd ]]; then
   # NetBSD's MICROVM kernel does not include the ISO 9660 driver.
   /usr/sbin/makefs -t ffs -B little -M 1m payload.img payload >/dev/null
+elif [[ "${target}" == *-dragonfly ]]; then
+  # DragonFly logs a Rock Ridge banner on every mount.
+  genisoimage -quiet -o payload.img payload
 else
   genisoimage -quiet -R -o payload.img payload
 fi
 truncate -s ">${payload_size}" payload.img
 # Keep the timeout process under the same EXIT trap as during setup.
 mkfifo qmp.in qmp.out
-start_vm "${qemu[@]}" -qmp pipe:qmp -serial stdio -incoming file:../state
+if [[ "${target}" == powerpc64-unknown-openbsd ]]; then
+  "${qemu[@]}" "${serial[@]}" -qmp pipe:qmp </dev/null &
+  vm_pid=$!
+  wait_for_boot
+  # Discard firmware and kernel messages before releasing the test.
+  mv -- boot.log console.log
+  stream_console "$(($(stat -c %s console.log) + 1))"
+  printf 'run\n' | dd of=status bs=512 count=1 conv=sync,notrunc status=none
+else
+  start_vm "${qemu[@]}" -qmp pipe:qmp -serial stdio -incoming file:../state
+fi
 # Stop the disposable VM once the guest has written its result. This
 # avoids waiting for shutdown and a virtio disk flush panic on NetBSD.
 while kill -0 -- "${vm_pid}" 2>/dev/null; do

@@ -196,8 +196,8 @@ jobs:
           - { target: i686-unknown-freebsd }
           - { target: i686-unknown-freebsd, runner: qemu-system }
           # - { target: powerpc-unknown-freebsd } # tier3
-          # - { target: powerpc64-unknown-freebsd } # tier3
-          # - { target: powerpc64le-unknown-freebsd } # tier3
+          - { target: powerpc64-unknown-freebsd, runner: qemu-system } # tier3
+          - { target: powerpc64le-unknown-freebsd, runner: qemu-system } # tier3
           # - { target: riscv64gc-unknown-freebsd } # tier3
           - { target: x86_64-unknown-freebsd }
           - { target: x86_64-unknown-freebsd@15 }
@@ -223,7 +223,13 @@ jobs:
 
           # OpenBSD
           # rustc --print target-list | grep -F -e '-openbsd'
+          - { target: aarch64-unknown-openbsd, runner: qemu-system } # tier3
+          - { target: powerpc64-unknown-openbsd, runner: qemu-system } # tier3
           - { target: x86_64-unknown-openbsd, runner: qemu-system } # tier3
+
+          # DragonFly BSD
+          # rustc --print target-list | grep -F -e '-dragonfly'
+          - { target: x86_64-unknown-dragonfly, runner: qemu-system } # tier3
 
           # Illumos
           # rustup target list | grep -F -e '-illumos'

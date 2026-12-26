@@ -224,9 +224,9 @@ CXX_${target_lower}=${prefix}g++${suffix}
 EOF
 }
 set_clang() {
-  local prefix="$1"
+  local prefix="$1" linker="${2:-clang}"
   cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${prefix}clang
+CARGO_TARGET_${target_upper}_LINKER=${prefix}${linker}
 CC_${target_lower}=${prefix}clang
 CXX_${target_lower}=${prefix}clang++
 EOF
@@ -267,8 +267,37 @@ prepare_bsd_llvm() {
   done
   ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld"
   ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld.lld"
-  set_clang "${toolchain_dir}/bin/${target}-"
+  set_clang "${toolchain_dir}/bin/${target}-" "${1:-}"
   set_llvm_binutils "${llvm_bin}/"
+}
+prepare_dragonfly_llvm() {
+  local sysroot="${tmp}/toolchain/${target}" lib dest
+  # The release CD has absolute links such as libc.so -> /lib/libc.so.8.
+  # Resolve them within the sysroot so LLD does not fall back to libc.a.
+  for lib in "${sysroot}"/usr/lib/{,priv/}*.so; do
+    if [[ -L "${lib}" ]]; then
+      dest=$(readlink -- "${lib}")
+      if [[ "${dest}" == /* ]]; then
+        ln -sfnr -- "${sysroot}${dest}" "${lib}"
+      fi
+    fi
+  done
+  # Keep rustc's extra libraries out of ordinary C and C++ links.
+  local linker="${tmp}/toolchain/bin/${target}-rust-clang"
+  cat >"${linker}" <<'EOF'
+#!/bin/sh
+linker="${0%-rust-clang}-clang"
+for arg in "$@"; do
+  case "${arg}" in
+    -nostdlib | -r) exec "${linker}" "$@" ;;
+  esac
+done
+# rustc uses -nodefaultlibs, skipping Clang's libstdc++ search path.
+# Keep libpthread even for doctests, or libc's stubs report no stack.
+exec "${linker}" -Wl,-rpath,/usr/lib/gcc80 -Wl,--push-state,--no-as-needed,-lpthread,--pop-state "$@"
+EOF
+  chmod +x -- "${linker}"
+  prepare_bsd_llvm rust-clang
 }
 install_rust_cross_toolchain() {
   printf '::group::Install toolchain\n'
@@ -294,6 +323,7 @@ install_rust_cross_toolchain() {
   docker rm -f -- rust-cross-toolchain >/dev/null
   case "${target}" in
     *-freebsd*) prepare_bsd_llvm ;;
+    *-dragonfly*) prepare_dragonfly_llvm ;;
     *-openbsd*)
       # OpenBSD ships only versioned shared libraries. Without .so links,
       # Linux LLD picks libc.a even when building a dynamic executable.
@@ -356,7 +386,7 @@ EOF
     *) sysroot_dir="${toolchain_dir}/${target}" ;;
   esac
   case "${target}" in
-    *-freebsd* | *-openbsd*) ;; # Handled by prepare_bsd_llvm.
+    *-freebsd* | *-openbsd* | *-dragonfly*) ;; # Handled by prepare_bsd_llvm.
     wasm32-wasip[2-3])
       printf 'CC_%s=%s-clang\nCXX_%s=%s-clang++\n' "${target_lower}" "${target}" "${target_lower}" "${target}" >>"${GITHUB_ENV}"
       set_llvm_binutils
@@ -699,6 +729,12 @@ install_openbsd_toolchain() {
   cc_target="${target}${sys_version}"
   install_bsd_runner
 }
+install_dragonfly_toolchain() {
+  sys_version=6
+  install_rust_cross_toolchain
+  cc_target="${target}"
+  install_bsd_runner
+}
 install_wasi_toolchain() {
   install_rust_cross_toolchain
   # https://github.com/taiki-e/rust-cross-toolchain/blob/fcb7a7e6ca14333d93c528f34a1def5a38745b3a/docker/test/entrypoint.sh#L174
@@ -945,7 +981,15 @@ install_qemu_system() {
   pushd -- "${tmp}" >/dev/null
   download_and_checksum "qemu-system/${qemu_full_version}-${host_arch}" \
     -o qemu-system.tar.zst "https://github.com/taiki-e/qemu/releases/download/v${qemu_full_version}/qemu-system-${host_arch}-linux.tar.zst"
-  zstd -dc qemu-system.tar.zst | tar xf - -C "${image_dir}" "qemu/bin/qemu-system-${qemu_arch}" qemu/share/qemu
+  # The EDK2 flash images alone take over 230 MiB. Only the arm64
+  # FreeBSD and OpenBSD CDs use UEFI, with no writable variable store.
+  local firmware=(--exclude='edk2-*.fd' qemu/share/qemu)
+  case "${target}" in
+    aarch64-unknown-freebsd | aarch64-unknown-openbsd)
+      firmware=(qemu/share/qemu/edk2-aarch64-code.fd qemu/share/qemu/edk2-licenses.txt)
+      ;;
+  esac
+  zstd -dc qemu-system.tar.zst | tar xf - -C "${image_dir}" "${firmware[@]}" "qemu/bin/qemu-system-${qemu_arch}"
   popd >/dev/null
   x "${image_dir}/qemu/bin/qemu-system-${qemu_arch}" --version
 }
@@ -954,6 +998,70 @@ enable_kvm() {
   sudo tee -- /etc/udev/rules.d/99-kvm4all.rules <<<'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' || return 1
   sudo udevadm control --reload-rules || return 1
   sudo udevadm trigger --name-match=kvm
+}
+install_freebsd_image() {
+  local image_dir="$1" arch="$2" version=15.2-RELEASE file machine
+  local files=(base.txz kernel.txz) boot=()
+  case "${arch}" in
+    amd64) machine=amd64 ;;
+    aarch64) machine=arm64 ;;
+    powerpc64 | powerpc64le) machine=powerpc ;;
+  esac
+  if [[ "${target}" == i686-* ]]; then
+    files+=(lib32.txz)
+  fi
+  local url="https://download.freebsd.org/ftp/releases/${machine}/${arch}/${version}"
+  mkdir -- "${tmp}/freebsd-vm"
+  pushd -- "${tmp}/freebsd-vm" >/dev/null
+  for file in "${files[@]}"; do
+    download_and_checksum "freebsd/${version}-${arch}-${file}" -o "${file}" "${url}/${file}"
+  done
+
+  # Boot directly from the release sets, without a writable cloud image.
+  mkdir -p -- root/{dev,mnt,root,tmp,var}
+  tar --warning=no-unknown-keyword -xJf base.txz -C root --wildcards \
+    --exclude='./usr/lib/libprivatell*' --exclude='./usr/lib/libprivateclang*' \
+    ./bin ./sbin ./boot ./etc ./lib ./libexec ./usr/bin './usr/lib/lib*.so.*' ./usr/lib/i18n \
+    ./usr/share/i18n ./usr/share/locale ./usr/share/zoneinfo
+  tar --warning=no-unknown-keyword -xJf kernel.txz -C root ./boot/kernel/kernel
+  if [[ "${target}" == i686-* ]]; then
+    tar --warning=no-unknown-keyword -xJf lib32.txz -C root --wildcards './usr/lib32/lib*.so.*' ./usr/lib32/i18n
+  fi
+  cat >root/boot/loader.conf <<'EOF'
+autoboot_delay="-1"
+vfs.root.mountfrom="cd9660:/dev/cd0"
+kern.cam.boot_delay="0"
+EOF
+  case "${machine}" in
+    amd64)
+      printf 'console="comconsole"\n' >>root/boot/loader.conf
+      boot=(-b boot/cdboot -no-emul-boot)
+      ;;
+    arm64)
+      mformat -i root/boot/efi.img -C -f 2880 ::
+      mmd -i root/boot/efi.img ::/EFI ::/EFI/BOOT
+      mcopy -i root/boot/efi.img root/boot/loader.efi ::/EFI/BOOT/BOOTAA64.EFI
+      # Clear mtools' synthetic MBR so EDK2 gives loader.efi the CD device path.
+      dd if=/dev/zero of=root/boot/efi.img bs=1 seek=446 count=64 conv=notrunc status=none
+      boot=(-e boot/efi.img -no-emul-boot)
+      ;;
+    powerpc)
+      # https://github.com/freebsd/freebsd-src/blob/releng/15.2/release/powerpc/mkisoimages.sh
+      mkdir -p -- root/ppc/chrp
+      cp -- root/boot/loader root/ppc/chrp/loader
+      cat >root/ppc/bootinfo.txt <<'EOF'
+<chrp-boot>
+<description>FreeBSD</description>
+<os-name>FreeBSD</os-name>
+<boot-script>boot &device;:,\ppc\chrp\loader</boot-script>
+</chrp-boot>
+EOF
+      ;;
+  esac
+  printf '/dev/cd0 / cd9660 ro 0 0\n' >root/etc/fstab
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/freebsd.sh" root/etc/rc
+  genisoimage -quiet -R -uid 0 -gid 0 -V FBSD "${boot[@]}" -o "${image_dir}/root.iso" root
+  popd >/dev/null
 }
 install_netbsd_image() {
   local image_dir="$1" arch="$2" version=11.1 file
@@ -983,44 +1091,113 @@ install_netbsd_image() {
   popd >/dev/null
 }
 install_openbsd_image() {
-  local image_dir="$1" url="https://cdn.openbsd.org/pub/OpenBSD/${sys_version}/amd64" file
+  local image_dir="$1" arch="$2" file
+  local url="https://cdn.openbsd.org/pub/OpenBSD/${sys_version}/${arch}"
+  local files=(bsd.mp base80.tgz) options=rockridge
+  local fd=5632 random=11520 rsd0c=3330 sd1c=1090
   mkdir -- "${tmp}/openbsd-vm"
   pushd -- "${tmp}/openbsd-vm" >/dev/null
-  for file in cdbr cdboot bsd.mp base80.tgz; do
-    download_and_checksum "openbsd/${sys_version}-amd64-${file}" -o "${file}" "${url}/${file}"
+  case "${arch}" in
+    amd64) files+=(cdbr cdboot) ;;
+    arm64) files+=(cd80.iso) ;;
+    powerpc64)
+      fd=2048
+      random=3072
+      rsd0c=6658
+      sd1c=834
+      ;;
+  esac
+  for file in "${files[@]}"; do
+    download_and_checksum "openbsd/${sys_version}-${arch}-${file}" -o "${file}" "${url}/${file}"
   done
 
-  # Boot the multiprocessor kernel directly from the read-only root CD.
   mkdir -p -- root/dev root/etc root/tmp root/mnt
-  cp -- cdboot root/
-  mv -- bsd.mp root/bsd
+  case "${arch}" in
+    amd64)
+      cp -- cdboot root/
+      mv -- bsd.mp root/bsd
+      printf 'stty com0 115200\nset tty com0\nboot /bsd\n' >root/etc/boot.conf
+      options+=',bootimage=i386;cdbr,no-emul-boot'
+      ;;
+    arm64)
+      # Reuse the EFI boot image and El Torito settings from the release CD.
+      isoinfo -R -i cd80.iso -x "/${sys_version}/arm64/cdbr" >cdbr
+      mv -- bsd.mp root/bsd
+      printf 'boot /bsd\n' >root/etc/boot.conf
+      options+=',bootimage=i386;cdbr'
+      ;;
+    powerpc64)
+      # The PowerNV firmware loads the kernel directly.
+      mv -- bsd.mp "${image_dir}/bsd.mp"
+      ;;
+  esac
   tar -xzf base80.tgz -C root --exclude='./usr/lib/libLLVM*' --wildcards \
     ./bin ./sbin ./etc/protocols ./etc/services ./usr/bin/env ./usr/bin/printf ./usr/bin/tr \
     ./usr/libexec/ld.so './usr/lib/lib*.so.*' ./var/sysmerge/etc.tgz
   tar -xzf root/var/sysmerge/etc.tgz -C root \
     ./etc/group ./etc/login.conf ./etc/passwd ./etc/pwd.db ./etc/spwd.db ./etc/ttys
   printf '127.0.0.1 localhost\n::1 localhost\n' >root/etc/hosts
-  printf 'stty com0 115200\nset tty com0\nboot /bsd\n' >root/etc/boot.conf
   head -c 512 /dev/urandom >root/etc/random.seed
   install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/openbsd.sh" root/etc/rc
 
   # Generate device nodes in the image without requiring root on the host.
-  # OpenBSD 8.0 amd64 /dev/MAKEDEV uses 64 minors per sd disk.
-  cat >mtree <<'EOF'
+  # Use each port's /dev/MAKEDEV numbers (64 minors per sd disk).
+  cat >mtree <<EOF
 . type=dir mode=0755 uid=0 gid=0
  dev type=dir mode=0755 uid=0 gid=0
   console type=char mode=0600 uid=0 gid=0 device=0
   tty type=char mode=0666 uid=0 gid=0 device=256
+  stdin type=char mode=0666 uid=0 gid=0 device=${fd}
+  stdout type=char mode=0666 uid=0 gid=0 device=$((fd + 1))
+  stderr type=char mode=0666 uid=0 gid=0 device=$((fd + 2))
   null type=char mode=0666 uid=0 gid=0 device=514
   zero type=char mode=0666 uid=0 gid=0 device=524
-  random type=char mode=0644 uid=0 gid=0 device=11520
-  urandom type=char mode=0644 uid=0 gid=0 device=11520
-  rsd0c type=char mode=0600 uid=0 gid=0 device=3330
-  sd1c type=block mode=0600 uid=0 gid=0 device=1090
+  random type=char mode=0644 uid=0 gid=0 device=${random}
+  urandom type=char mode=0644 uid=0 gid=0 device=${random}
+  rsd0c type=char mode=0600 uid=0 gid=0 device=${rsd0c}
+  sd1c type=block mode=0600 uid=0 gid=0 device=${sd1c}
+ ..
+ tmp type=dir mode=01777 uid=0 gid=0
  ..
 ..
 EOF
-  /usr/sbin/makefs -t cd9660 -o 'rockridge,bootimage=i386;cdbr,no-emul-boot' -F mtree "${image_dir}/root.iso" root
+  /usr/sbin/makefs -t cd9660 -o "${options}" -F mtree "${image_dir}/root.iso" root
+  popd >/dev/null
+}
+install_dragonfly_image() {
+  local image_dir="$1" version=6.4.2
+  mkdir -- "${tmp}/dragonfly-vm"
+  pushd -- "${tmp}/dragonfly-vm" >/dev/null
+
+  download_and_checksum "dragonfly/${version}-amd64" -o dfly.iso.bz2 \
+    "https://mirror-master.dragonflybsd.org/iso-images/dfly-x86_64-${version}_REL.iso.bz2"
+
+  # Rebuild the live CD with a minimal /etc/rc and no loader menu.
+  # The stock kernel mounts /dev/cd0 as its root and populates /dev.
+  mkdir -p -- root/{dev,etc,root,tmp,mnt,proc,var}
+  lbzip2 -dc dfly.iso.bz2 | bsdtar -xf - -C root bin sbin lib libexec \
+    etc/{fstab,hosts,group,passwd,pwd.db,spwd.db,services,protocols,login.conf} \
+    boot/cdboot boot/loader boot/defaults/loader.conf boot/kernel/kernel \
+    boot/kernel/{virtio,virtio_pci,virtio_blk,acpi,tmpfs,cd9660}.ko \
+    usr/bin/{tr,uname,env} usr/libexec/ld-elf.so.2 usr/lib/thread \
+    'usr/lib/lib*.so.*' 'usr/lib/gcc80/lib*.so.*'
+  cat >root/boot/dloader.rc <<'EOF'
+include defaults/loader.conf
+cd kernel
+set module_path=";modules"
+acpi_load="YES"
+console="comconsole"
+kernel_options="-Ch"
+virtio_load="YES"
+virtio_pci_load="YES"
+virtio_blk_load="YES"
+tmpfs_load="YES"
+kern.cam.scsi_delay="100"
+loadall
+boot
+EOF
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/dragonfly.sh" root/etc/rc
+  genisoimage -quiet -r -b boot/cdboot -no-emul-boot -boot-load-size 4 -o "${image_dir}/root.iso" root
   popd >/dev/null
 }
 install_bsd_runner() {
@@ -1034,11 +1211,15 @@ install_bsd_runner() {
   fi
   local image_dir="${runner_tmp}/${target}-runner" arch qemu_arch
   case "${target}" in
-    aarch64-unknown-freebsd | aarch64-unknown-netbsd)
+    aarch64-unknown-freebsd | aarch64-unknown-netbsd | aarch64-unknown-openbsd)
       arch=aarch64
       qemu_arch=aarch64
       ;;
-    i686-unknown-freebsd | x86_64-unknown-freebsd | x86_64-unknown-netbsd | x86_64-unknown-openbsd)
+    powerpc64-unknown-freebsd | powerpc64le-unknown-freebsd | powerpc64-unknown-openbsd)
+      arch="${target%%-*}"
+      qemu_arch=ppc64
+      ;;
+    i686-unknown-freebsd | x86_64-unknown-freebsd | x86_64-unknown-netbsd | x86_64-unknown-openbsd | x86_64-unknown-dragonfly)
       arch=amd64
       qemu_arch=x86_64
       if [[ "${host_arch}" == x86_64 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && -e /dev/kvm && ! -w /dev/kvm ]]; then
@@ -1050,25 +1231,24 @@ install_bsd_runner() {
   printf '::group::Install %s runner\n' "${target}"
   apt_packages+=(ca-certificates curl tar zstd)
   case "${target}" in
-    *-freebsd) apt_packages+=(genisoimage xz-utils) ;;
+    *-freebsd)
+      apt_packages+=(genisoimage xz-utils)
+      if [[ "${arch}" == aarch64 ]]; then
+        apt_packages+=(mtools)
+      fi
+      ;;
     *-netbsd) apt_packages+=(gzip makefs xz-utils) ;;
     *-openbsd) apt_packages+=(genisoimage gzip makefs) ;;
+    *-dragonfly) apt_packages+=(genisoimage lbzip2 libarchive-tools) ;;
   esac
   install_apt_packages
   mkdir -p -- "${image_dir}/bin"
   install_qemu_system "${image_dir}" "${qemu_arch}"
   case "${target}" in
-    *-freebsd)
-      # https://download.freebsd.org/ftp/releases/VM-IMAGES
-      local version=15.2-RELEASE image_arch="${arch/aarch64/arm64-aarch64}"
-      pushd -- "${image_dir}" >/dev/null
-      download_and_checksum "freebsd/${version}-${arch}" \
-        -o disk.qcow2.xz "https://download.freebsd.org/ftp/releases/VM-IMAGES/${version}/${arch}/Latest/FreeBSD-${version}-${image_arch}-BASIC-CLOUDINIT-ufs.qcow2.xz"
-      xz -d disk.qcow2.xz
-      popd >/dev/null
-      ;;
+    *-freebsd) install_freebsd_image "${image_dir}" "${arch}" ;;
     *-netbsd) install_netbsd_image "${image_dir}" "${arch/aarch64/evbarm-aarch64}" ;;
-    *-openbsd) install_openbsd_image "${image_dir}" ;;
+    *-openbsd) install_openbsd_image "${image_dir}" "${arch/aarch64/arm64}" ;;
+    *-dragonfly) install_dragonfly_image "${image_dir}" ;;
   esac
   install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/runner.sh" "${image_dir}/bin/${target}-qemu-system-runner"
   x "${image_dir}/bin/${target}-qemu-system-runner" --prepare
@@ -1333,7 +1513,8 @@ setup_linux_host() {
       *-android*) install_android_toolchain ;;
       *-freebsd*) install_freebsd_toolchain ;;
       *-netbsd*) install_netbsd_toolchain ;;
-      x86_64-unknown-openbsd) install_openbsd_toolchain ;;
+      aarch64-unknown-openbsd | powerpc64-unknown-openbsd | x86_64-unknown-openbsd) install_openbsd_toolchain ;;
+      x86_64-unknown-dragonfly) install_dragonfly_toolchain ;;
       *-illumos*) install_rust_cross_toolchain ;;
       *-wasi*) install_wasi_toolchain ;;
       *-windows-gnu*) install_windows_gnu_toolchain ;;
@@ -1350,7 +1531,7 @@ setup_linux_host() {
     fi
     local bindgen_args="--sysroot=${bindgen_sysroot}"
     case "${target}" in
-      *-android* | *-freebsd* | *-openbsd*) bindgen_args+=" --target=${cc_target}" ;;
+      *-android* | *-freebsd* | *-openbsd* | *-dragonfly*) bindgen_args+=" --target=${cc_target}" ;;
     esac
     printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=%s\n' "${target_lower}" "${bindgen_args}" >>"${GITHUB_ENV}"
   fi
@@ -1645,7 +1826,7 @@ case "${RUNNER_OS}" in
           *) reject_runner_input_option ;;
         esac
         ;;
-      *-freebsd* | *-netbsd* | x86_64-unknown-openbsd) ;; # Checked later
+      *-freebsd* | *-netbsd* | aarch64-unknown-openbsd | powerpc64-unknown-openbsd | x86_64-unknown-openbsd | x86_64-unknown-dragonfly) ;; # Checked later
       *-illumos*)
         case "${runner}" in
           '' | none) ;;

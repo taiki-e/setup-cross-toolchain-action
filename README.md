@@ -19,6 +19,7 @@ GitHub Action for setup toolchains for cross compilation and cross testing for R
   - [FreeBSD](#freebsd)
   - [NetBSD](#netbsd)
   - [OpenBSD](#openbsd)
+  - [DragonFly BSD](#dragonfly-bsd)
   - [illumos](#illumos)
   - [WASI](#wasi)
   - [Windows (MinGW)](#windows-mingw)
@@ -260,9 +261,9 @@ Available QEMU versions: 7.2 - 11.2
 
 **Note:** binfmt does not work with this runner.
 
-With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest on first use. BSD runners boot during setup. Both restore a separate VM for each executable. On x86_64 hosts, x86 guests use KVM when available.
+With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest on first use. BSD runners normally boot during setup. Both restore a separate VM for each executable. OpenBSD on powerpc64 boots a fresh single-CPU VM for each executable because QEMU cannot restore the PowerNV guest. On x86_64 hosts, x86 guests use KVM when available.
 
-The guest receives the executable and its arguments. The x32 runner also passes the toolchain's shared libraries. BSD guests use the system libraries from the selected guest release. The guest does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
+The guest receives the executable and its arguments. The x32 runner also passes the toolchain's shared libraries. BSD guests use a minimal base system from the selected release with a private writable `/tmp`. The guest does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
 
 This runner sets `RUST_TEST_THREADS=1` in the guest as with [qemu-user runner](#qemu-user-runner).
 
@@ -381,11 +382,13 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 | ------ | ------ | ---- |
 | [`aarch64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
 | [`i686-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
+| [`powerpc64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3, FreeBSD 13+ |
+| [`powerpc64le-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3, FreeBSD 13+ |
 | [`x86_64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
 
 (Other `*-freebsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#freebsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
-The optional runner uses FreeBSD 15.2, independently of the toolchain version selected below.
+The optional runner uses FreeBSD 15.2, independently of the toolchain version selected below. The i686 runner uses the 32-bit libraries on an amd64 guest.
 
 **Supported FreeBSD versions:**
 
@@ -453,7 +456,21 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | target | runner | note |
 | ------ | ------ | ---- |
+| [`aarch64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3 |
+| [`powerpc64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3 |
 | [`x86_64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3 |
+
+### DragonFly BSD
+
+| DragonFly BSD | Clang | C++ | test | host |
+| ------------- | ----- | --- | ---- | ---- |
+| 6.4.2 | 19 (21 on Ubuntu 26.04) | ✓ (libstdc++) | ✓ (optional) | Ubuntu, Debian |
+
+**Supported targets:**
+
+| target | runner | note |
+| ------ | ------ | ---- |
+| `x86_64-unknown-dragonfly` | [qemu-system](#qemu-system-runner) (optional) | tier3 |
 
 ### illumos
 

@@ -33,7 +33,7 @@ esac
 # TODO: Print glibc version
 uname -m
 case "${target}" in
-  *-android* | *-freebsd* | *-openbsd*)
+  *-android* | *-freebsd* | *-openbsd* | *-dragonfly*)
     cc="CC_${target_lower}"
     ar="AR_${target_lower}"
     bindgen_args="BINDGEN_EXTRA_CLANG_ARGS_${target_lower}"
@@ -53,7 +53,7 @@ esac
 skip_run() {
   local runner_var="CARGO_TARGET_${target_upper}_RUNNER"
   case "${target}" in
-    *-freebsd* | *-netbsd* | *-openbsd*)
+    *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly*)
       [[ "${TEST_RUNNER:-}" == qemu-system ]] || return 0
       [[ "${!runner_var:-}" == "${target}-qemu-system-runner" ]] || bail "runner for ${target} is not set"
       return 1
@@ -110,7 +110,7 @@ cargo_test() {
 }
 run_native() {
   case "${target}" in
-    x86_64-unknown-linux-gnux32 | *-freebsd* | *-netbsd* | *-openbsd*) return ;; # Cargo runner is required.
+    x86_64-unknown-linux-gnux32 | *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly*) return ;; # Cargo runner is required.
     # .wasm file is not executable.
     wasm32-wasip[2-3]) return ;;
   esac
@@ -160,6 +160,26 @@ case "${target}" in
     # The QEMU workaround for PIE executables must not override -shared.
     "${target}-gcc" -fPIC -shared hello_c.c -o hello_c.so
     "${target}-g++" -fPIC -shared hello_cpp.cpp -o hello_cpp.so
+    ;;
+  *-freebsd*)
+    if [[ "${TEST_RUNNER:-}" == qemu-system ]]; then
+      # The minimal guest needs both locale data and conversion modules.
+      "${!cc}" -x c - -o test-locale <<'EOF'
+#include <iconv.h>
+#include <locale.h>
+
+int main(void) {
+    return !setlocale(LC_ALL, "C.UTF-8") || iconv_open("UTF-16LE", "UTF-8") == (iconv_t)-1;
+}
+EOF
+      "${target}-qemu-system-runner" ./test-locale
+    fi
+    ;;
+  *-dragonfly)
+    # The Rust linker workaround must not add dependencies to C objects.
+    "${!cc}" -nostdlib -shared -x c /dev/null -o empty.so
+    dynamic=$("${READELF}" -d empty.so)
+    [[ "${dynamic}" != *'(NEEDED)'* ]] || bail "unexpected dependency in empty.so"
     ;;
   # With static linking (default for target other than mips{,el}-unknown-linux-musl/mips64-openwrt-linux-musl)
   *-linux-musl*) export RUSTFLAGS="${base_rustflags} -C target-feature=+crt-static -C link-self-contained=yes" ;;
