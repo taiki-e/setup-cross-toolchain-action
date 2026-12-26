@@ -1080,7 +1080,7 @@ install_bsd_runner() {
 install_qemu_system_x32() {
   printf '::group::Install %s runner\n' "${target}"
   apt_packages+=(ca-certificates curl tar zstd)
-  apt_packages+=(busybox-static cpio)
+  apt_packages+=(busybox-static cpio util-linux)
   install_apt_packages
   if [[ "${host_arch}" == x86_64 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && -e /dev/kvm && ! -w /dev/kvm ]]; then
     enable_kvm || warn "could not enable KVM, using software emulation"

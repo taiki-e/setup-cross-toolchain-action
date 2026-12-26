@@ -260,7 +260,7 @@ Available QEMU versions: 7.2 - 11.2
 
 **Note:** binfmt does not work with this runner.
 
-With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest. BSD runners boot once during setup and restore a separate VM for each executable. On x86_64 hosts, x86 guests use KVM when available.
+With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest on first use. BSD runners boot during setup. Both restore a separate VM for each executable. On x86_64 hosts, x86 guests use KVM when available.
 
 The guest receives the executable and its arguments. The x32 runner also passes the toolchain's shared libraries. BSD guests use the system libraries from the selected guest release. The guest does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
 

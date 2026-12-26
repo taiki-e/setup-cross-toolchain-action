@@ -7,6 +7,7 @@ bootimage
 cdboot
 cdbr
 cdrom
+chardev
 cidata
 conv
 cpio
@@ -17,7 +18,6 @@ devtmpfs
 dumpmachine
 emul
 evbarm
-fallocate
 genisoimage
 gnutail
 haswell
@@ -59,6 +59,9 @@ urandom
 Vger
 virt
 virtio
+virtserialport
+vmgenid
+vport
 vtbd
 wasmtime
 WINEBOOT
