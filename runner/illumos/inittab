@@ -1,0 +1,3 @@
+ap::sysinit:/sbin/autopush -f /etc/iu.ap
+sp::sysinit:/sbin/soconfig -d /etc/sock2path.d
+ci::sysinit:/bin/sh -c 'export PATH=/bin:/usr/bin:/sbin:/usr/sbin; mount -o remount / && devfsadm && mount -F tmpfs swap /tmp && cd /tmp && cpio -iB -H ustar </devices/pci@0,0/pci1af4,2@2/blkdev@0,0:q,raw && exec /bin/sh init.sh' >/dev/console 2>&1 </dev/null

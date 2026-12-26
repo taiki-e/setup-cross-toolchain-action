@@ -236,6 +236,12 @@ jobs:
           # rustc --print target-list | grep -F -e '-illumos'
           # - { target: aarch64-unknown-illumos } # tier3 (not yet supported)
           - { target: x86_64-unknown-illumos }
+          - { target: x86_64-unknown-illumos, runner: qemu-system }
+
+          # Fuchsia
+          # rustup target list | grep -F -e '-fuchsia'
+          - { target: aarch64-unknown-fuchsia, runner: qemu-system, os: ubuntu-24.04 }
+          - { target: x86_64-unknown-fuchsia, runner: qemu-system, os: ubuntu-24.04 }
 
           # WASI
           # rustup target list | grep -F -e '-wasi'

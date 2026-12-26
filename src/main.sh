@@ -216,9 +216,9 @@ install_llvm() {
 }
 set_gcc() {
   local prefix="$1"
-  local suffix="${2:-}"
+  local suffix="${2:-}" linker="${3:-gcc}"
   cat >>"${GITHUB_ENV}" <<EOF
-CARGO_TARGET_${target_upper}_LINKER=${prefix}gcc${suffix}
+CARGO_TARGET_${target_upper}_LINKER=${prefix}${linker}${suffix}
 CC_${target_lower}=${prefix}gcc${suffix}
 CXX_${target_lower}=${prefix}g++${suffix}
 EOF
@@ -299,6 +299,36 @@ EOF
   chmod +x -- "${linker}"
   prepare_bsd_llvm rust-clang
 }
+prepare_illumos_gcc() {
+  # rustc passes illumos ld options to GNU ld, which warns and ignores them.
+  local linker="${tmp}/toolchain/bin/${target}-rust-gcc"
+  cat >"${linker}" <<'EOF'
+#!/usr/bin/env bash
+set -eu
+linker="${0%-rust-gcc}-gcc"
+# When the command line is too long, rustc retries with one escaped
+# argument per line. Leave quoting and path handling to GCC.
+if [[ $# == 1 && $1 == @* ]]; then
+  rsp=$(mktemp)
+  trap -- 'rm -f -- "${rsp}"' EXIT
+  LC_ALL=C sed -E -e 's/^-Wl,-z,ignore$/-Wl,--as-needed/' -e 's/^-Wl,-z,record$/-Wl,--no-as-needed/' -- "${1#@}" >|"${rsp}"
+  "${linker}" "@${rsp}"
+  exit
+fi
+args=()
+for arg in "$@"; do
+  case "${arg}" in
+    -Wl,-z,ignore) args+=('-Wl,--as-needed') ;;
+    -Wl,-z,record) args+=('-Wl,--no-as-needed') ;;
+    *) args+=("${arg}") ;;
+  esac
+done
+exec "${linker}" "${args[@]}"
+EOF
+  chmod +x -- "${linker}"
+  set_gcc "${target}-" '' rust-gcc
+  set_gnu_binutils "${target}-"
+}
 install_rust_cross_toolchain() {
   printf '::group::Install toolchain\n'
   rust_cross_toolchain_used=1
@@ -324,6 +354,7 @@ install_rust_cross_toolchain() {
   case "${target}" in
     *-freebsd*) prepare_bsd_llvm ;;
     *-dragonfly*) prepare_dragonfly_llvm ;;
+    x86_64-unknown-illumos) prepare_illumos_gcc ;;
     *-openbsd*)
       # OpenBSD ships only versioned shared libraries. Without .so links,
       # Linux LLD picks libc.a even when building a dynamic executable.
@@ -386,7 +417,7 @@ EOF
     *) sysroot_dir="${toolchain_dir}/${target}" ;;
   esac
   case "${target}" in
-    *-freebsd* | *-openbsd* | *-dragonfly*) ;; # Handled by prepare_bsd_llvm.
+    *-freebsd* | *-openbsd* | *-dragonfly* | *-illumos) ;; # Handled before copying the toolchain.
     wasm32-wasip[2-3])
       printf 'CC_%s=%s-clang\nCXX_%s=%s-clang++\n' "${target_lower}" "${target}" "${target_lower}" "${target}" >>"${GITHUB_ENV}"
       set_llvm_binutils
@@ -734,6 +765,87 @@ install_dragonfly_toolchain() {
   install_rust_cross_toolchain
   cc_target="${target}"
   install_bsd_runner
+}
+install_illumos_toolchain() {
+  if [[ "${target}" == x86_64-* && "${host_arch}" != x86_64 ]]; then
+    bail "the x86_64 illumos toolchain is only available on x86_64 Linux"
+  fi
+  install_rust_cross_toolchain
+  install_illumos_runner
+}
+install_fuchsia_toolchain() {
+  local arch product
+  case "${target}" in
+    aarch64-unknown-fuchsia)
+      arch=arm64
+      product=8671107542276976257/product_bundles/terminal.qemu-arm64
+      ;;
+    x86_64-unknown-fuchsia)
+      arch=x64
+      product=8671107542276976241/product_bundles/terminal.x64
+      ;;
+  esac
+  case "${runner}" in
+    '' | none) ;;
+    qemu-system)
+      [[ "${host_arch}" == x86_64 ]] || bail "the Fuchsia emulator requires an x86_64 Linux host"
+      [[ -z "${INPUT_QEMU}" ]] || bail "specifying the QEMU version is not supported for ${target}"
+      if [[ "${arch}" == x64 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && -e /dev/kvm && ! -w /dev/kvm ]]; then
+        enable_kvm || warn "could not enable KVM, using software emulation"
+      fi
+      apt_packages+=(jq openssh-client)
+      ;;
+    *) reject_runner_input_option ;;
+  esac
+  printf '::group::Install Fuchsia SDK\n'
+  apt_packages+=(ca-certificates curl unzip)
+  install_apt_packages
+  # https://storage.googleapis.com/fuchsia/development/33.20260909.5.1/product_bundles.json
+  local version=33.20260909.5.1
+  toolchain_dir="${runner_tmp}/${target}"
+  sysroot_dir="${toolchain_dir}/sdk/arch/${arch}/sysroot"
+  cc_target="${target}"
+  mkdir -p -- "${toolchain_dir}/bin"
+  pushd -- "${tmp}" >/dev/null
+  download_and_checksum "fuchsia/${version}-sdk" -o sdk.zip \
+    "https://chrome-infra-packages.appspot.com/dl/fuchsia/sdk/core/linux-amd64/+/version:${version}"
+  # The archive also contains debug symbols and emulators for other hosts.
+  local files=("arch/${arch}/sysroot/*" "arch/${arch}/lib/*.so" LICENSE NOTICE.fuchsia COPYRIGHT.musl)
+  if [[ "${runner}" == qemu-system ]]; then
+    files+=(
+      "arch/${arch}/dist/libfdio.so" 'meta/*' version_history.json
+      'tools/x64/ffx*' 'tools/x64/*-meta.json' tools/x64/{cmc,zbi,fvm,symbolizer}
+      # ffx locates the emulator directory via qemu-system-x86_64 even for arm64.
+      tools/x64/qemu_internal/bin/{qemu-system-x86_64,qemu-img}
+      'tools/x64/qemu_internal/share/qemu/*' "tools/qemu_uefi_internal/${arch}*"
+    )
+    if [[ "${arch}" == arm64 ]]; then
+      files+=(tools/x64/qemu_internal/bin/qemu-system-aarch64)
+    fi
+  fi
+  unzip -q sdk.zip "${files[@]}" -x 'tools/x64/qemu_internal/share/qemu/*.fd' -d "${toolchain_dir}/sdk"
+  rm -- sdk.zip
+  popd >/dev/null
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/fuchsia/linker.sh" "${toolchain_dir}/bin/${target}-linker"
+  printf '%s\n' "${toolchain_dir}/bin" >>"${GITHUB_PATH}"
+  printf 'CARGO_TARGET_%s_LINKER=%s-linker\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
+  printf '::endgroup::\n'
+  if [[ "${runner}" == qemu-system ]]; then
+    printf '::group::Install %s runner\n' "${target}"
+    local checksum="${GITHUB_ACTION_PATH}/hashes/fuchsia/${version}-${arch}.sha256" file
+    mkdir -p -- "${toolchain_dir}/product-bundle"/{system_a,virtual_devices}
+    pushd -- "${toolchain_dir}/product-bundle" >/dev/null
+    # Download only the boot files used by ffx emu start.
+    while LC_ALL=C IFS=' ' read -r _ file; do
+      retry curl --proto '=https' --tlsv1.2 -fsSL --retry 10 -o "${file}" \
+        "https://storage.googleapis.com/fuchsia-public-artifacts-release/builds/${product}/${file}"
+    done <"${checksum}"
+    sha256sum -c "${checksum}" >/dev/null
+    popd >/dev/null
+    install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/fuchsia/runner.sh" "${toolchain_dir}/bin/${target}-qemu-system-runner"
+    printf 'CARGO_TARGET_%s_RUNNER=%s-qemu-system-runner\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
+    printf '::endgroup::\n'
+  fi
 }
 install_wasi_toolchain() {
   install_rust_cross_toolchain
@@ -1183,7 +1295,7 @@ install_dragonfly_image() {
     'usr/lib/lib*.so.*' 'usr/lib/gcc80/lib*.so.*'
   cat >root/boot/dloader.rc <<'EOF'
 include defaults/loader.conf
-cd kernel
+cd -- kernel
 set module_path=";modules"
 acpi_load="YES"
 console="comconsole"
@@ -1253,6 +1365,78 @@ install_bsd_runner() {
   install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/bsd/runner.sh" "${image_dir}/bin/${target}-qemu-system-runner"
   x "${image_dir}/bin/${target}-qemu-system-runner" --prepare
   # Cargo splits the runner on whitespace, including spaces in RUNNER_TEMP.
+  printf '%s\n' "${image_dir}/bin" >>"${GITHUB_PATH}"
+  printf 'CARGO_TARGET_%s_RUNNER=%s-qemu-system-runner\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
+  printf '::endgroup::\n'
+}
+install_illumos_runner() {
+  case "${runner}" in
+    '' | none) return 0 ;;
+    qemu-system) ;;
+    *) reject_runner_input_option ;;
+  esac
+  if [[ -n "${INPUT_QEMU}" ]]; then
+    bail "specifying the QEMU version is not yet supported for ${target}"
+  fi
+  local image_dir="${runner_tmp}/${target}-runner" arch="${target%%-*}" url file
+  printf '::group::Install %s runner\n' "${target}"
+  apt_packages+=(ca-certificates curl tar zstd)
+  case "${arch}" in
+    x86_64)
+      apt_packages+=(gzip)
+      if [[ "${host_arch}" == x86_64 && "${RUNNER_ENVIRONMENT:-}" == github-hosted && -e /dev/kvm && ! -w /dev/kvm ]]; then
+        enable_kvm || warn "could not enable KVM, using software emulation"
+      fi
+      ;;
+    *) reject_runner_input_option ;;
+  esac
+  install_apt_packages
+  mkdir -p -- "${image_dir}/bin"
+  install_qemu_system "${image_dir}" "${arch}"
+  pushd -- "${image_dir}" >/dev/null
+  case "${arch}" in
+    x86_64)
+      url=https://downloads.omnios.org/media/r151060/omnios-r151060
+      for file in unix miniroot.gz; do
+        download_and_checksum "illumos/r151060-${file}" -o "${file}" "${url}.${file}"
+      done
+      # The installer lacks libsendfile and liblgrp and only ships dangling
+      # links for the GCC runtimes. Use the matching OmniOS IPS packages.
+      url=https://pkg.omnios.org/r151060/core/file/1
+      download_and_checksum illumos/r151060-libgcc_s.so.1.gz -o libgcc_s.so.1.gz "${url}/b6d3de0d05b8e4d8f3d1a6af008b169e44fc9e56"
+      download_and_checksum illumos/r151060-libssp.so.0.gz -o libssp.so.0.gz "${url}/7277ccd8ccd6009a2277befd4752c02f6b0717d1"
+      download_and_checksum illumos/r151060-libsendfile.so.1.gz -o libsendfile.so.1.gz "${url}/72b3deef98c8259817572eb5ced09d210aa2bb9f"
+      download_and_checksum illumos/r151060-liblgrp.so.1.gz -o liblgrp.so.1.gz "${url}/01e9b44cf5e18b0b7f38edc3a178e34ebeed74dd"
+      gzip -d -- miniroot.gz lib*.gz
+
+      # QEMU aligns multiboot modules relative to the kernel load address.
+      # Prepend the pinned kernel's header (offset 352) with both its header
+      # and load addresses rounded down to 0xbff000. Keep the original ELF
+      # at 0xbffea8 so the entry point is unchanged and the ramdisk aligned.
+      mkdir -p -- platform/i86pc/kernel/amd64
+      {
+        dd if=unix bs=1 skip=352 count=12 status=none
+        printf '\x00\xf0\xbf\x00\x00\xf0\xbf\x00'
+        dd if=unix bs=1 skip=372 count=12 status=none
+        head -c $((0xea8 - 32)) /dev/zero
+        cat -- unix
+      } >platform/i86pc/kernel/amd64/unix
+
+      # Replace the pinned UFS miniroot's /etc/inittab in its contiguous
+      # 867-byte fragment. Skip the installer and read init.sh from disk.
+      local inittab="${GITHUB_ACTION_PATH}/runner/illumos/inittab" size
+      size=$(stat -c %s "${inittab}")
+      ((size < 867)) || bail 'illumos inittab does not fit in miniroot'
+      {
+        cat -- "${inittab}"
+        printf '%*s\n' "$((866 - size))" ''
+      } | dd of=miniroot bs=1 seek=171883374 conv=notrunc status=none
+      ;;
+  esac
+  popd >/dev/null
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/illumos/init.sh" "${image_dir}/init.sh"
+  install -m 0755 -- "${GITHUB_ACTION_PATH}/runner/illumos/runner.sh" "${image_dir}/bin/${target}-qemu-system-runner"
+  x "${image_dir}/bin/${target}-qemu-system-runner" --prepare
   printf '%s\n' "${image_dir}/bin" >>"${GITHUB_PATH}"
   printf 'CARGO_TARGET_%s_RUNNER=%s-qemu-system-runner\n' "${target_upper}" "${target}" >>"${GITHUB_ENV}"
   printf '::endgroup::\n'
@@ -1515,7 +1699,8 @@ setup_linux_host() {
       *-netbsd*) install_netbsd_toolchain ;;
       aarch64-unknown-openbsd | powerpc64-unknown-openbsd | x86_64-unknown-openbsd) install_openbsd_toolchain ;;
       x86_64-unknown-dragonfly) install_dragonfly_toolchain ;;
-      *-illumos*) install_rust_cross_toolchain ;;
+      *-illumos*) install_illumos_toolchain ;;
+      *-fuchsia*) install_fuchsia_toolchain ;;
       *-wasi*) install_wasi_toolchain ;;
       *-windows-gnu*) install_windows_gnu_toolchain ;;
       *) bail "target '${target}' is not supported yet on Linux host" ;;
@@ -1531,7 +1716,8 @@ setup_linux_host() {
     fi
     local bindgen_args="--sysroot=${bindgen_sysroot}"
     case "${target}" in
-      *-android* | *-freebsd* | *-openbsd* | *-dragonfly*) bindgen_args+=" --target=${cc_target}" ;;
+      *-android* | *-freebsd* | *-openbsd* | *-dragonfly* | *-fuchsia) bindgen_args+=" --target=${cc_target}" ;;
+      x86_64-unknown-illumos) bindgen_args+=" --target=x86_64-pc-solaris" ;;
     esac
     printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=%s\n' "${target_lower}" "${bindgen_args}" >>"${GITHUB_ENV}"
   fi
@@ -1826,15 +2012,12 @@ case "${RUNNER_OS}" in
           *) reject_runner_input_option ;;
         esac
         ;;
-      *-freebsd* | *-netbsd* | aarch64-unknown-openbsd | powerpc64-unknown-openbsd | x86_64-unknown-openbsd | x86_64-unknown-dragonfly) ;; # Checked later
-      *-illumos*)
-        case "${runner}" in
-          '' | none) ;;
-          *) reject_runner_input_option ;;
-        esac
-        ;;
-      *-wasi*) ;;        # Checked later
-      *-windows-gnu*) ;; # Checked later
+      # The installer for each platform checks the runner.
+      *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly*) ;;
+      *-illumos) ;;
+      *-fuchsia*) ;;
+      *-wasi*) ;;
+      *-windows-gnu*) ;;
       *) bail "target '${target}' is not supported yet on Linux host" ;;
     esac
 

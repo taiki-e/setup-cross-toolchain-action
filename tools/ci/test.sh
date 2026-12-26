@@ -44,21 +44,78 @@ case "${target}" in
 esac
 case "${target}" in
   *-freebsd*) freebsd-version ;;
+  *-illumos)
+    # Check the ABI and declarations bindgen sees in strict C mode.
+    bindgen_args="BINDGEN_EXTRA_CLANG_ARGS_${target_lower}"
+    clang=clang
+    if [[ "${target}" == aarch64-* ]]; then
+      clang="${!ar%/*}/clang"
+    fi
+    if type -P "${clang}" >/dev/null; then
+      xargs -a <(printf '%s\n' "${!bindgen_args}") "${clang}" -std=c11 -fsyntax-only -x c - <<'EOF'
+#include <time.h>
+#include <ucontext.h>
+#include <wchar.h>
+_Static_assert((__WCHAR_TYPE__)-1 < 0, "expected signed wchar_t");
+int probe(struct timespec *t) { return clock_gettime(CLOCK_MONOTONIC, t); }
+EOF
+    fi
+    ;;
 esac
 case "${target}" in
   # LLVM 23's MipsAsmPrinter traps on f64 to i64 casts at opt-level 0.
   mipsisa32r6*) export CARGO_PROFILE_DEV_OPT_LEVEL=1 ;;
 esac
 
+# The Fuchsia SDK provides a Rust sysroot but no C++ toolchain.
+case "${target}" in
+  *-fuchsia)
+    tmp=$(mktemp -d)
+    cargo new --edition 2021 --bin --vcs none "${tmp}/fuchsia-test"
+    CDPATH='' cd -P -- "${tmp}/fuchsia-test"
+    cat >|src/main.rs <<'EOF_RS'
+fn main() {
+    assert!(std::env::args().skip(1).eq(["a b", "c'd", ""]));
+    std::fs::write("/tmp/test", b"ok").unwrap();
+}
+
+#[test]
+fn selected() {
+    assert_eq!(std::env::var("RUST_TEST_THREADS").unwrap(), "1");
+}
+
+#[test]
+fn unselected() {
+    panic!();
+}
+EOF_RS
+    if [[ "${TEST_RUNNER:-}" == qemu-system ]]; then
+      cargo run --target "${target}" -- 'a b' "c'd" ''
+      cargo test --target "${target}" -- --exact selected
+      # A failed test must be distinguishable from a failure to start ffx.
+      if [[ "${target}" == x86_64-* ]]; then
+        if cargo test --target "${target}" -- --exact unselected >failure.log 2>&1; then
+          bail "Fuchsia runner ignored a test failure"
+        fi
+        cat -- failure.log
+        grep -Fx 'error: Fuchsia guest reported failure' failure.log
+      fi
+    else
+      cargo build --target "${target}"
+      cargo test --target "${target}" --no-run
+    fi
+    exit 0
+    ;;
+esac
+
 skip_run() {
   local runner_var="CARGO_TARGET_${target_upper}_RUNNER"
   case "${target}" in
-    *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly*)
+    *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly* | *-illumos*)
       [[ "${TEST_RUNNER:-}" == qemu-system ]] || return 0
       [[ "${!runner_var:-}" == "${target}-qemu-system-runner" ]] || bail "runner for ${target} is not set"
       return 1
       ;;
-    *-illumos*) return 0 ;;
     x86_64h-apple-darwin)
       case "${host}" in
         aarch64* | arm64*) return 0 ;;
@@ -110,7 +167,7 @@ cargo_test() {
 }
 run_native() {
   case "${target}" in
-    x86_64-unknown-linux-gnux32 | *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly*) return ;; # Cargo runner is required.
+    x86_64-unknown-linux-gnux32 | *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly* | *-illumos*) return ;; # Cargo runner is required.
     # .wasm file is not executable.
     wasm32-wasip[2-3]) return ;;
   esac

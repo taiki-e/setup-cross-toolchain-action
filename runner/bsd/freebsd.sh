@@ -6,7 +6,7 @@ exec >/dev/console 2>&1 </dev/null
 mount -t tmpfs -o mode=1777 tmpfs /tmp || reboot -nq
 mount -t tmpfs -o mode=0700 tmpfs /root || reboot -nq
 mount -t tmpfs tmpfs /var || reboot -nq
-mkdir /var/log /var/run /var/tmp || reboot -nq
+mkdir -- /var/log /var/run /var/tmp || reboot -nq
 chmod 1777 /var/tmp || reboot -nq
 export HOME=/root
 hostname test || reboot -nq

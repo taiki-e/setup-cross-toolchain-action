@@ -21,6 +21,7 @@ GitHub Action for setup toolchains for cross compilation and cross testing for R
   - [OpenBSD](#openbsd)
   - [DragonFly BSD](#dragonfly-bsd)
   - [illumos](#illumos)
+  - [Fuchsia](#fuchsia)
   - [WASI](#wasi)
   - [Windows (MinGW)](#windows-mingw)
   - [Windows (LLVM MinGW)](#windows-llvm-mingw)
@@ -261,9 +262,9 @@ Available QEMU versions: 7.2 - 11.2
 
 **Note:** binfmt does not work with this runner.
 
-With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest on first use. BSD runners normally boot during setup. Both restore a separate VM for each executable. OpenBSD on powerpc64 boots a fresh single-CPU VM for each executable because QEMU cannot restore the PowerNV guest. On x86_64 hosts, x86 guests use KVM when available.
+With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest on first use. BSD and illumos runners normally boot during setup. These runners restore a separate VM for each executable. OpenBSD on powerpc64 boots a fresh single-CPU VM for each executable because QEMU cannot restore the PowerNV guest. On x86_64 hosts, x86 guests use KVM when available.
 
-The guest receives the executable and its arguments. The x32 runner also passes the toolchain's shared libraries. BSD guests use a minimal base system from the selected release with a private writable `/tmp`. The guest does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
+The guest receives the executable and its arguments. The x32 runner also passes the toolchain's shared libraries. BSD guests use a minimal base system from the selected release. BSD and illumos guests provide a private writable `/tmp`. The guest does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
 
 This runner sets `RUST_TEST_THREADS=1` in the guest as with [qemu-user runner](#qemu-user-runner).
 
@@ -476,13 +477,26 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | libc | GCC | C++ | test | host |
 | ---- | --- | --- | ---- | ---- |
-| illumos 20210501 | 8 | ✓ (libstdc++) | | x86_64 Linux (any libc) |
+| illumos 20210501 | 8 | ✓ (libstdc++) | ✓ (optional) | x86_64 Linux (any libc) |
 
 **Supported targets:**
 
-| target | note |
-| ------ | ---- |
-| [`x86_64-unknown-illumos`](https://doc.rust-lang.org/rustc/platform-support/illumos.html) | |
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`x86_64-unknown-illumos`](https://doc.rust-lang.org/rustc/platform-support/illumos.html) | [qemu-system](#qemu-system-runner) (optional) | |
+
+The optional x86_64 runner uses the OmniOS r151060 installer.
+
+### Fuchsia
+
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`aarch64-unknown-fuchsia`](https://doc.rust-lang.org/rustc/platform-support/fuchsia.html) | [qemu-system](#qemu-system-runner) (optional) | experimental |
+| [`x86_64-unknown-fuchsia`](https://doc.rust-lang.org/rustc/platform-support/fuchsia.html) | [qemu-system](#qemu-system-runner) (optional) | experimental |
+
+The action installs the sysroot from Fuchsia SDK 33.20260909.5.1 and a linker wrapper for Rust on Linux. It does not install a C/C++ toolchain.
+
+The optional runner uses the SDK's QEMU and `ffx test run` on x86_64 Linux. It boots a fresh emulator for each executable and reports success or failure without preserving the exact exit code. Overriding the QEMU version is unsupported.
 
 ### WASI
 

@@ -85,3 +85,26 @@ wait_vm() {
   output_pid=''
   return "${ret}"
 }
+
+# Stop the disposable VM once the guest has written its result. This
+# avoids waiting for shutdown and a virtio disk flush panic on NetBSD.
+wait_vm_status() {
+  local line status
+  while kill -0 -- "${vm_pid}" 2>/dev/null; do
+    if LC_ALL=C IFS= read -r line <status && [[ "${line}" != run ]]; then
+      printf '%s\n' '{"execute":"qmp_capabilities"}' '{"execute":"quit"}' 1<>qmp.in
+      break
+    fi
+    # Wait without spawning sleep on every poll. Open both FIFOs read/write
+    # so that a concurrent QEMU exit cannot block the runner in open().
+    LC_ALL=C IFS= read -r -t 0.02 _ || true
+  done <>qmp.out
+  wait_vm
+
+  # Only accept one decimal exit code followed by zero padding from dd.
+  status=$(head -c 512 status | tr '\0 ' ' x')
+  if [[ ${#status} -ne 512 || ! "${status}" =~ ^(0|[1-9][0-9]{0,2})$'\n'\ +$ ]] || ((BASH_REMATCH[1] > 255)); then
+    bail "$1 guest did not report a valid exit status"
+  fi
+  exit "${BASH_REMATCH[1]}"
+}

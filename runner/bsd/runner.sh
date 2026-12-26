@@ -17,7 +17,8 @@ ram_size=6G
 case "${target}" in
   aarch64-unknown-openbsd)
     # OpenBSD 8.0 panics when probing SVE with QEMU's max CPU.
-    qemu=("${image_dir}/qemu/bin/qemu-system-aarch64" -machine virt -cpu cortex-a72)
+    # Threaded tests intermittently get SIGKILL under multi-threaded TCG.
+    qemu=("${image_dir}/qemu/bin/qemu-system-aarch64" -machine virt -cpu cortex-a72 -accel "tcg,thread=single")
     ;;
   powerpc64-unknown-freebsd | powerpc64le-unknown-freebsd)
     qemu=("${image_dir}/qemu/bin/qemu-system-ppc64"
@@ -207,7 +208,7 @@ EOF
     cat <<'EOF'
 # DragonFly requires kern.seedenable for writes to /dev/random.
 sysctl -w kern.seedenable=1 >/dev/null || exit 1
-cat /mnt/random >/dev/random || exit 1
+cat -- /mnt/random >/dev/random || exit 1
 sysctl -w kern.seedenable=0 >/dev/null || exit 1
 EOF
   else
@@ -252,22 +253,4 @@ if [[ "${target}" == powerpc64-unknown-openbsd ]]; then
 else
   start_vm "${qemu[@]}" -qmp pipe:qmp -serial stdio -incoming file:../state
 fi
-# Stop the disposable VM once the guest has written its result. This
-# avoids waiting for shutdown and a virtio disk flush panic on NetBSD.
-while kill -0 -- "${vm_pid}" 2>/dev/null; do
-  if LC_ALL=C IFS= read -r line <status && [[ "${line}" != run ]]; then
-    printf '%s\n' '{"execute":"qmp_capabilities"}' '{"execute":"quit"}' 1<>qmp.in
-    break
-  fi
-  # Wait without spawning sleep on every poll. Open both FIFOs read/write
-  # so that a concurrent QEMU exit cannot block the runner in open().
-  LC_ALL=C IFS= read -r -t 0.02 _ || true
-done <>qmp.out
-wait_vm
-
-# Only accept one decimal exit code followed by zero padding from dd.
-status=$(head -c 512 status | tr '\0 ' ' x')
-if [[ ${#status} -ne 512 || ! "${status}" =~ ^(0|[1-9][0-9]{0,2})$'\n'\ +$ ]] || ((BASH_REMATCH[1] > 255)); then
-  bail "BSD guest did not report a valid exit status"
-fi
-exit "${BASH_REMATCH[1]}"
+wait_vm_status BSD

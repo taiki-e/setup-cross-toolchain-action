@@ -1,0 +1,32 @@
+#!/bin/sh
+# SPDX-License-Identifier: Apache-2.0 OR MIT
+export PATH=/bin:/usr/bin:/sbin:/usr/sbin
+exec >/dev/console 2>&1 </dev/null
+
+case "$(uname -p)" in
+  i386)
+    status=/devices/pci@0,0/pci1af4,2@2/blkdev@0,0:q,raw
+    payload=/devices/pci@0,0/pci1af4,2@3/blkdev@0,0:q,raw
+    hostname localhost
+    ifconfig lo0 plumb
+    ifconfig lo0 up
+    export LD_LIBRARY_PATH_64=/tmp
+    ;;
+esac
+# Preserve tabs and newlines from the test on the serial console.
+stty -opost </dev/console
+printf 'ready\n' | dd of="${status}" bs=512 count=1 conv=sync 2>/dev/null || uadmin 1 1
+while [ "$(dd if="${status}" bs=512 count=1 2>/dev/null | tr -d '\000')" != run ]; do
+  sleep 0.01
+done
+result=error
+if cpio -iC 65536 -H ustar <"${payload}" 2>/dev/null; then
+  /bin/sh run.sh
+  result=$?
+  # On illumos /bin/sh is ksh93, which reports 256 + signal.
+  if [ "${result}" -gt 255 ]; then
+    result=$((result - 128))
+  fi
+fi
+printf '%s\n' "${result}" | dd of="${status}" bs=512 count=1 conv=sync 2>/dev/null || uadmin 1 1
+exec sleep 600
