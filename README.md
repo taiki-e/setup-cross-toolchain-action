@@ -18,7 +18,10 @@ GitHub Action for setup toolchains for cross compilation and cross testing for R
   - [Android](#android)
   - [FreeBSD](#freebsd)
   - [NetBSD](#netbsd)
+  - [OpenBSD](#openbsd)
+  - [DragonFly BSD](#dragonfly-bsd)
   - [illumos](#illumos)
+  - [Fuchsia](#fuchsia)
   - [WASI](#wasi)
   - [Windows (MinGW)](#windows-mingw)
   - [Windows (LLVM MinGW)](#windows-llvm-mingw)
@@ -259,9 +262,18 @@ Available QEMU versions: 7.2 - 11.2
 
 **Note:** binfmt does not work with this runner.
 
-With this runner, `cargo run` and `cargo test` boot a minimal Linux guest with system-mode QEMU with KVM acceleration.
+With this runner, `cargo run` and `cargo test` use system-mode QEMU. The x32 runner boots a minimal Linux guest on first use. Most BSD and illumos guests boot during setup. The runner restores a separate VM for each executable unless reuse is enabled. OpenBSD on powerpc64 boots a single-CPU VM on first use because QEMU cannot restore the PowerNV guest. On powerpc64 and powerpc64le, FreeBSD boots on demand if the replacement snapshot also times out during setup. On x86_64 hosts, x86 guests use KVM when available.
 
-The guest receives the executable, its arguments, and the toolchain's shared libraries. It does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
+On GitHub-hosted runners, FreeBSD, NetBSD, OpenBSD, DragonFly BSD and illumos reuse the VM within a job by default when QEMU uses software emulation (TCG). Executables run one at a time and share the guest kernel and network stack. The runner pauses the VM between executables. It discards the VM on failure or if it detects leftover processes or changes to the hostname, network interfaces or terminal settings.
+
+- BSD guests check for changes to mount options and permissions on common devices. They also check writable directories (`/tmp` and, on FreeBSD, `/root` and `/var`) for leftover files and changes to permissions or file flags. On NetBSD, the runner remounts `/dev` read-only.
+- Reused illumos guests have a read-only root, the installer's device links and a new `/tmp` for each executable. The runner also checks the mount table, `/etc/svc/volatile` and permissions on common devices for changes. Set `ILLUMOS_REUSE_VM=0` during setup to prepare a writable root and run `devfsadm` once for the entire job.
+
+Set `BSD_REUSE_VM=0` or `ILLUMOS_REUSE_VM=0` on test steps that change system-wide settings such as routing tables, need independent VMs or must run concurrently. BSD and illumos guests using KVM or running on self-hosted runners always use separate VMs.
+
+On [Fuchsia](#fuchsia) and OpenBSD on powerpc64, running hundreds of separate doctest executables can be slow. Rust 2024 merges compatible doctests by default. On nightly, crates using earlier editions can try adding `-Z unstable-options --merge-doctests=yes` to `RUSTDOCFLAGS`. This requires mergeable tests and the target's `libtest` (use `-Zbuild-std=std,test` when building the standard library for a doctest-only run). Merged doctests run in the same process in these guests because the runner does not forward the host executable path.
+
+The guest receives the executable and its arguments. The x32 runner also passes the toolchain's shared libraries. BSD guests use a minimal base system from the selected release. BSD and illumos guests provide a private writable `/tmp`. The guest does not share the host working directory or inherit host environment variables. The `package` input is unsupported.
 
 This runner sets `RUST_TEST_THREADS=1` in the guest as with [qemu-user runner](#qemu-user-runner).
 
@@ -372,17 +384,21 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 
 | C++ | test | host |
 | --- | ---- | ---- |
-| ✓ (libc++) | | Ubuntu, Debian |
+| ✓ (libc++) | ✓ (optional) | Ubuntu, Debian |
 
 **Supported targets:**
 
-| target | note |
-| ------ | ---- |
-| [`aarch64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | |
-| [`i686-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
-| [`x86_64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | |
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`aarch64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
+| [`i686-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
+| [`powerpc64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3, FreeBSD 13+ |
+| [`powerpc64le-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3, FreeBSD 13+ |
+| [`x86_64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
 
 (Other `*-freebsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#freebsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
+
+The optional runner uses FreeBSD 15.2, independently of the toolchain version selected below. The i686 runner uses the 32-bit libraries on an amd64 guest.
 
 **Supported FreeBSD versions:**
 
@@ -408,14 +424,16 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 
 | C++ | test | host |
 | --- | ---- | ---- |
-| ✓ (libstdc++) | | x86_64 Linux (glibc 2.27+) |
+| ✓ (libstdc++) | ✓ (optional) | x86_64 Linux (glibc 2.27+) |
 
 **Supported targets:**
 
-| target | note |
-| ------ | ---- |
-| [`aarch64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | tier3, NetBSD 9+ |
-| [`x86_64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | |
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`aarch64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3, NetBSD 9+ |
+| [`x86_64-unknown-netbsd`](https://doc.rust-lang.org/rustc/platform-support/netbsd.html) | [qemu-system](#qemu-system-runner) (optional) | |
+
+The optional runner uses NetBSD 11.1, independently of the toolchain version selected below.
 
 (Other `*-netbsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#netbsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
@@ -438,17 +456,62 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
     target: x86_64-unknown-netbsd@11
 ```
 
+### OpenBSD
+
+| OpenBSD | Clang | C++ | test | host |
+| ------- | ----- | --- | ---- | ---- |
+| 8.0 | 21 | ✓ (libc++) | ✓ (optional) | Ubuntu, Debian |
+
+**Supported targets:**
+
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`aarch64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3 |
+| [`powerpc64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3 |
+| [`x86_64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | [qemu-system](#qemu-system-runner) (optional) | tier3 |
+
+### DragonFly BSD
+
+| DragonFly BSD | Clang | C++ | test | host |
+| ------------- | ----- | --- | ---- | ---- |
+| 6.4.2 | 19 (21 on Ubuntu 26.04) | ✓ (libstdc++) | ✓ (optional) | Ubuntu, Debian |
+
+**Supported targets:**
+
+| target | runner | note |
+| ------ | ------ | ---- |
+| `x86_64-unknown-dragonfly` | [qemu-system](#qemu-system-runner) (optional) | tier3 |
+
 ### illumos
 
 | libc | GCC | C++ | test | host |
 | ---- | --- | --- | ---- | ---- |
-| illumos 20210501 | 8 | ✓ (libstdc++) | | x86_64 Linux (any libc) |
+| illumos 20210501 | 8 | ✓ (libstdc++) | ✓ (optional) | x86_64 Linux (any libc) |
 
 **Supported targets:**
 
-| target | note |
-| ------ | ---- |
-| [`x86_64-unknown-illumos`](https://doc.rust-lang.org/rustc/platform-support/illumos.html) | |
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`x86_64-unknown-illumos`](https://doc.rust-lang.org/rustc/platform-support/illumos.html) | [qemu-system](#qemu-system-runner) (optional) | |
+
+The optional x86_64 runner uses the OmniOS r151060 installer.
+
+### Fuchsia
+
+| target | runner | note |
+| ------ | ------ | ---- |
+| [`aarch64-unknown-fuchsia`](https://doc.rust-lang.org/rustc/platform-support/fuchsia.html) | [qemu-system](#qemu-system-runner) (optional) | experimental |
+| [`x86_64-unknown-fuchsia`](https://doc.rust-lang.org/rustc/platform-support/fuchsia.html) | [qemu-system](#qemu-system-runner) (optional) | experimental |
+
+The action installs the sysroot from Fuchsia SDK 33.20260909.5.1 and a linker wrapper for Rust on Linux. It does not install a C/C++ toolchain.
+
+The optional runner uses the SDK's QEMU and `ffx test run` on x86_64 Linux. It reports success or failure without preserving the exact exit code. Overriding the QEMU version is unsupported.
+
+On GitHub-hosted runners, the emulator and package server are reused within the job by default. Each executable runs as a separate test component. Invocations are serialized and share the guest kernel and network stack. Before submitting a test, the runner checks that the emulator is running and the registered package server is serving the expected repository. If either check fails, the runner starts a new instance. A test failure discards the guest without retrying the test. Set `FUCHSIA_REUSE_EMULATOR=0` on the steps that run tests if they need a fresh VM or must run concurrently.
+
+On self-hosted runners, reuse is disabled by default. Set `FUCHSIA_REUSE_EMULATOR=1` only on disposable runners, as background processes and files in `/tmp` can remain after the job.
+
+Tests run in the system test realm with access to TCP and UDP sockets. The SDK does not support binding Unix domain sockets to filesystem paths.
 
 ### WASI
 
