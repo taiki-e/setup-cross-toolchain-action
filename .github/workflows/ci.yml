@@ -221,6 +221,10 @@ jobs:
           - { target: powerpc64-unknown-openbsd } # tier3
           - { target: x86_64-unknown-openbsd } # tier3
 
+          # DragonFly BSD
+          # rustc --print target-list | grep -F -e '-dragonfly'
+          - { target: x86_64-unknown-dragonfly } # tier3
+
           # Illumos
           # rustup target list | grep -F -e '-illumos'
           # rustc --print target-list | grep -F -e '-illumos'

@@ -279,7 +279,7 @@ install_rust_cross_toolchain() {
   esac
   docker rm -f -- rust-cross-toolchain >/dev/null
   case "${target}" in
-    *-freebsd* | *-openbsd*)
+    *-freebsd* | *-openbsd* | *-dragonfly*)
       install_llvm
       local llvm_bin="/usr/lib/llvm-${llvm_version}/bin" prefix="${tmp}/toolchain/bin/${target}-" tool
       local llvm_tools=(ar ranlib nm strip objcopy objdump readelf addr2line)
@@ -346,6 +346,10 @@ EOF
   esac
   case "${target}" in
     *-freebsd* | *-openbsd*)
+      set_clang "${toolchain_dir}/bin/${target}-"
+      set_llvm_binutils "${llvm_bin}/"
+      ;;
+    x86_64-unknown-dragonfly)
       set_clang "${toolchain_dir}/bin/${target}-"
       set_llvm_binutils "${llvm_bin}/"
       ;;
@@ -686,6 +690,11 @@ install_openbsd_toolchain() {
   sys_version=8.0
   install_rust_cross_toolchain
   cc_target="${target}${sys_version}"
+}
+install_dragonfly_toolchain() {
+  sys_version=6
+  install_rust_cross_toolchain
+  cc_target="${target}"
 }
 install_wasi_toolchain() {
   install_rust_cross_toolchain
@@ -1199,6 +1208,7 @@ setup_linux_host() {
       *-freebsd*) install_freebsd_toolchain ;;
       *-netbsd*) install_netbsd_toolchain ;;
       *-openbsd*) install_openbsd_toolchain ;;
+      *-dragonfly*) install_dragonfly_toolchain ;;
       *-illumos*) install_rust_cross_toolchain ;;
       *-wasi*) install_wasi_toolchain ;;
       *-windows-gnu*) install_windows_gnu_toolchain ;;
@@ -1215,7 +1225,7 @@ setup_linux_host() {
     fi
     local bindgen_args="--sysroot=${bindgen_sysroot}"
     case "${target}" in
-      *-android* | *-freebsd* | *-openbsd*) bindgen_args+=" --target=${cc_target}" ;;
+      *-android* | *-freebsd* | *-openbsd* | *-dragonfly*) bindgen_args+=" --target=${cc_target}" ;;
     esac
     printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=%s\n' "${target_lower}" "${bindgen_args}" >>"${GITHUB_ENV}"
   fi
@@ -1510,7 +1520,7 @@ case "${RUNNER_OS}" in
           *) reject_runner_input_option ;;
         esac
         ;;
-      *-freebsd* | *-netbsd* | *-openbsd* | *-illumos*)
+      *-freebsd* | *-netbsd* | *-openbsd* | *-dragonfly* | *-illumos*)
         case "${runner}" in
           '' | none) ;;
           *) reject_runner_input_option ;;

@@ -17,6 +17,9 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
   (Other `*-openbsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#openbsd) may also work, although this action's CI has not tested them.)
 
+- Support DragonFly BSD (build-only).
+  - `x86_64-unknown-dragonfly`
+
 - Support `wasm32-wasip3` on Linux with Wasmtime.
 
 - Use Android NDK r26d on Rust 1.82+ to align [upstream change](https://github.com/rust-lang/rust/pull/120593).

@@ -19,6 +19,7 @@ GitHub Action for setup toolchains for cross compilation and cross testing for R
   - [FreeBSD](#freebsd)
   - [NetBSD](#netbsd)
   - [OpenBSD](#openbsd)
+  - [DragonFly BSD](#dragonfly-bsd)
   - [illumos](#illumos)
   - [WASI](#wasi)
   - [Windows (MinGW)](#windows-mingw)
@@ -454,6 +455,18 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
 | [`x86_64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | tier3 |
 
 (Other `*-openbsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#openbsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
+
+### DragonFly BSD
+
+| DragonFly BSD | Clang | C++ | test | host |
+| ------------- | ----- | --- | ---- | ---- |
+| 6.4.2 | 19 (21 on Ubuntu 26.04) | ✓ (libstdc++) | | Ubuntu, Debian |
+
+**Supported targets:**
+
+| target | note |
+| ------ | ---- |
+| `x86_64-unknown-dragonfly` | tier3 |
 
 ### illumos
 
