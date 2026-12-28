@@ -215,6 +215,12 @@ jobs:
           - { target: x86_64-unknown-netbsd }
           - { target: x86_64-unknown-netbsd@11 }
 
+          # OpenBSD
+          # rustc --print target-list | grep -F -e '-openbsd'
+          - { target: aarch64-unknown-openbsd } # tier3
+          - { target: powerpc64-unknown-openbsd } # tier3
+          - { target: x86_64-unknown-openbsd } # tier3
+
           # Illumos
           # rustup target list | grep -F -e '-illumos'
           # rustc --print target-list | grep -F -e '-illumos'

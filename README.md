@@ -18,6 +18,7 @@ GitHub Action for setup toolchains for cross compilation and cross testing for R
   - [Android](#android)
   - [FreeBSD](#freebsd)
   - [NetBSD](#netbsd)
+  - [OpenBSD](#openbsd)
   - [illumos](#illumos)
   - [WASI](#wasi)
   - [Windows (MinGW)](#windows-mingw)
@@ -437,6 +438,22 @@ You can select/pin the version by using `@` syntax in `target` option. For examp
   with:
     target: x86_64-unknown-netbsd@11
 ```
+
+### OpenBSD
+
+| OpenBSD | Clang | C++ | test | host |
+| ------- | ----- | --- | ---- | ---- |
+| 8.0 | 21 (20 on Debian 10) | ✓ (libc++) | | Ubuntu 20.04+, Debian |
+
+**Supported targets:**
+
+| target | note |
+| ------ | ---- |
+| [`aarch64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | tier3 |
+| [`powerpc64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | tier3 |
+| [`x86_64-unknown-openbsd`](https://doc.rust-lang.org/rustc/platform-support/openbsd.html) | tier3 |
+
+(Other `*-openbsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#openbsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
 
 ### illumos
 

@@ -10,6 +10,13 @@ Note: In this file, do not use the hard wrap in the middle of a sentence for com
 
 ## [Unreleased]
 
+- Support OpenBSD (build-only)
+  - `aarch64-unknown-openbsd`
+  - `powerpc64-unknown-openbsd`
+  - `x86_64-unknown-openbsd`
+
+  (Other `*-openbsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#openbsd) may also work, although this action's CI has not tested them.)
+
 - Support `wasm32-wasip3` on Linux with Wasmtime.
 
 - Use Android NDK r26d on Rust 1.82+ to align [upstream change](https://github.com/rust-lang/rust/pull/120593).

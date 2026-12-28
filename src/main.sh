@@ -179,6 +179,9 @@ install_llvm() {
   codename=$(grep -E '^VERSION_CODENAME=' /etc/os-release | cut -d= -f2)
   # FreeBSD 13.5 ships libc++ 19. FreeBSD 14.5's libc++ requires Clang 19 or newer.
   case "${codename}:${sys_version}" in
+    bionic:8.0) bail 'OpenBSD 8.0 requires Clang 20+, which is unavailable on Ubuntu 18.04' ;;
+    buster:8.0) llvm_version=20 ;; # The Debian 10 LLVM 21 archive is empty.
+    *:8.0) llvm_version=21 ;;      # OpenBSD 8.0 libc++ requires Clang 20+.
     resolute:*) llvm_version=21 ;; # ubuntu 26.04
     trixie:*) llvm_version=19 ;;   # debian 13
     bionic:12) llvm_version=13 ;;  # ubuntu 18.04
@@ -186,8 +189,8 @@ install_llvm() {
     *:12) llvm_version=15 ;;
     *) llvm_version=19 ;;
   esac
-  case "${codename}" in
-    noble | trixie | resolute) ;;
+  case "${codename}:${llvm_version}" in
+    noble:18 | noble:19 | trixie:19 | resolute:21) ;;
     *)
       local suite="llvm-toolchain-${codename}-${llvm_version}"
       # On Ubuntu 18.04 arm64, only the snapshot archive has LLVM 19.
@@ -275,19 +278,21 @@ install_rust_cross_toolchain() {
       ;;
   esac
   docker rm -f -- rust-cross-toolchain >/dev/null
-  if [[ "${target}" == *-freebsd* ]]; then
-    install_llvm
-    local llvm_bin="/usr/lib/llvm-${llvm_version}/bin" prefix="${tmp}/toolchain/bin/${target}-" tool
-    local llvm_tools=(ar ranlib nm strip objcopy objdump readelf addr2line)
-    sed -Ei "1a export PATH=\"${llvm_bin}:\${PATH}\"" "${prefix}clang"{,++}
-    # CMake looks for both target-ar and target-llvm-ar next to the compiler.
-    for tool in "${llvm_tools[@]}"; do
-      ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}${tool}"
-      ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}llvm-${tool}"
-    done
-    ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld"
-    ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld.lld"
-  fi
+  case "${target}" in
+    *-freebsd* | *-openbsd*)
+      install_llvm
+      local llvm_bin="/usr/lib/llvm-${llvm_version}/bin" prefix="${tmp}/toolchain/bin/${target}-" tool
+      local llvm_tools=(ar ranlib nm strip objcopy objdump readelf addr2line)
+      sed -Ei "1a export PATH=\"${llvm_bin}:\${PATH}\"" "${prefix}clang"{,++}
+      # CMake looks for both target-ar and target-llvm-ar next to the compiler.
+      for tool in "${llvm_tools[@]}"; do
+        ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}${tool}"
+        ln -s -- "${llvm_bin}/llvm-${tool}" "${prefix}llvm-${tool}"
+      done
+      ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld"
+      ln -s -- "${llvm_bin}/ld.lld" "${prefix}ld.lld"
+      ;;
+  esac
   case "${target}" in
     csky-*)
       toolchain_dir="${runner_tmp}/${target}"
@@ -340,7 +345,7 @@ EOF
     *) sysroot_dir="${toolchain_dir}/${target}" ;;
   esac
   case "${target}" in
-    *-freebsd*)
+    *-freebsd* | *-openbsd*)
       set_clang "${toolchain_dir}/bin/${target}-"
       set_llvm_binutils "${llvm_bin}/"
       ;;
@@ -676,6 +681,11 @@ install_netbsd_toolchain() {
     fi
   fi
   install_rust_cross_toolchain
+}
+install_openbsd_toolchain() {
+  sys_version=8.0
+  install_rust_cross_toolchain
+  cc_target="${target}${sys_version}"
 }
 install_wasi_toolchain() {
   install_rust_cross_toolchain
@@ -1188,6 +1198,7 @@ setup_linux_host() {
       *-android*) install_android_toolchain ;;
       *-freebsd*) install_freebsd_toolchain ;;
       *-netbsd*) install_netbsd_toolchain ;;
+      *-openbsd*) install_openbsd_toolchain ;;
       *-illumos*) install_rust_cross_toolchain ;;
       *-wasi*) install_wasi_toolchain ;;
       *-windows-gnu*) install_windows_gnu_toolchain ;;
@@ -1204,7 +1215,7 @@ setup_linux_host() {
     fi
     local bindgen_args="--sysroot=${bindgen_sysroot}"
     case "${target}" in
-      *-android* | *-freebsd*) bindgen_args+=" --target=${cc_target}" ;;
+      *-android* | *-freebsd* | *-openbsd*) bindgen_args+=" --target=${cc_target}" ;;
     esac
     printf 'BINDGEN_EXTRA_CLANG_ARGS_%s=%s\n' "${target_lower}" "${bindgen_args}" >>"${GITHUB_ENV}"
   fi
@@ -1499,10 +1510,7 @@ case "${RUNNER_OS}" in
           *) reject_runner_input_option ;;
         esac
         ;;
-      *-freebsd* | *-netbsd* | *-illumos*)
-        # Runners for BSDs and illumos are not supported yet.
-        # We are currently testing the uploaded artifacts manually with Cirrus CI and local VM.
-        # https://cirrus-ci.org/guide/FreeBSD
+      *-freebsd* | *-netbsd* | *-openbsd* | *-illumos*)
         case "${runner}" in
           '' | none) ;;
           *) reject_runner_input_option ;;
