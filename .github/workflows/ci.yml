@@ -193,8 +193,8 @@ jobs:
           # - { target: armv7-unknown-freebsd } # tier3
           - { target: i686-unknown-freebsd }
           # - { target: powerpc-unknown-freebsd } # tier3
-          # - { target: powerpc64-unknown-freebsd } # tier3
-          # - { target: powerpc64le-unknown-freebsd } # tier3
+          - { target: powerpc64-unknown-freebsd } # tier3
+          - { target: powerpc64le-unknown-freebsd } # tier3
           # - { target: riscv64gc-unknown-freebsd } # tier3
           - { target: x86_64-unknown-freebsd }
           - { target: x86_64-unknown-freebsd@15 }

@@ -382,6 +382,8 @@ You can select/pin the API level by using `@` syntax in `target` option. For exa
 | ------ | ---- |
 | [`aarch64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | |
 | [`i686-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | [Removed in FreeBSD 15](https://www.freebsd.org/releases/15.0R/relnotes/#architectures) |
+| [`powerpc64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | tier3, FreeBSD 13+ |
+| [`powerpc64le-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | tier3, FreeBSD 13+ |
 | [`x86_64-unknown-freebsd`](https://doc.rust-lang.org/rustc/platform-support/freebsd.html) | |
 
 (Other `*-freebsd*` targets supported by [rust-cross-toolchain](https://github.com/taiki-e/rust-cross-toolchain#freebsd) may also work, although this action's CI has not tested them. See also [Requirements of "Supported targets"](#requirements-of-supported-targets) section.)
